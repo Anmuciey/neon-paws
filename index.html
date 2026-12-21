@@ -1,0 +1,805 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>NEON PAWS · 霓虹猫拍</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#100e29;color:white;display:grid;place-items:center;height:100dvh;overflow:hidden;font:bold 16px monospace,"Microsoft YaHei"}main{position:relative;width:min(100vw,177.77dvh);aspect-ratio:16/9;container-type:inline-size;overflow:hidden}canvas{width:100%;height:100%;display:block;image-rendering:pixelated}section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqw;background:#110b2dc9;font-size:1.65cqw}button{cursor:pointer;font:inherit;border:0;color:#261643;background:#ffdc82;padding:.7em 2em;box-shadow:0 .32em #d66a68,0 0 0 .22em #231641;letter-spacing:.09em;font-weight:900}button:hover{filter:brightness(1.15)}button:active{transform:translateY(3px)}[hidden]{display:none!important}#menu{background:none;inset:auto auto 3% 5%;width:39%;gap:1.2cqw}#go{width:83%;font-size:2cqw;padding:.52em}#mode,#again{background:#302353;color:#8ffff0;box-shadow:none;padding:.4em 1em}small{font-size:1.25cqw;color:#ffe8ef;text-shadow:1px 2px #211337}#pause{position:absolute;right:3%;top:5%;font-size:1.8cqw;padding:.4em .8em}h1,p{margin:0}h1{font-size:4cqw;color:#ffe284}p{line-height:1.9;text-align:center}#panel{gap:2.2cqw}
+@media(max-aspect-ratio:1/1){main{width:100vw;height:100dvh;aspect-ratio:auto}section{font-size:4cqw}#menu{width:100%;left:0;bottom:6%;gap:4cqw}#go{font-size:5cqw;width:70%}small{font-size:3.4cqw}#pause{font-size:4cqw;top:2%}h1{font-size:9cqw}#panel{gap:6cqw}}
+#song{color:#ffe490;background:#251940;box-shadow:none;padding:.42em .6em;width:95%}
+#menu{gap:.95cqw}#mode{font-size:1.48cqw}
+@media(max-aspect-ratio:1/1){#menu{gap:3cqw;bottom:3%}#mode{font-size:3.6cqw}#song{width:78%}}
+#menu{left:5%;bottom:6%;width:39%;padding:1.4cqw 1.6cqw;gap:1.15cqw;background:#211537f5;border:.32cqw solid #ffb59c;box-shadow:0 0 0 .45cqw #17102d,0 .92cqw #160f2c,inset 0 0 0 .34cqw #5b3669}
+#song{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:2.05cqw;background:transparent;padding:0;color:#fff4cf;letter-spacing:.02em}
+#song b{background:#523471;color:#91ffe7;padding:.55em .42em;font-size:.8em;box-shadow:0 .2em #100b27}
+#song em{display:block;font: bold 1.12cqw monospace;color:#fbaaca;letter-spacing:.12em;margin-top:.35em}
+#mode{background:#382553;width:100%;font-size:1.43cqw;padding:.6em 0}
+#go{width:100%;background:#ffda83;font-size:1.94cqw;margin-bottom:.45em;box-shadow:inset 0 .18em #fff4ac,0 .28em #e0786d}
+#menu small{font-size:1.18cqw;color:#d0b9ea}
+#panel{background:#100c2adb}#panel h1{color:#ffde88;text-shadow:.1em .12em #974471}#panel p{background:#291b47;padding:1em 2em;box-shadow:0 0 0 .15em #ab77bd,0 .4em #110e22;color:#92ffed}
+@media(max-aspect-ratio:1/1){#menu{width:86%;left:7%;bottom:3%;padding:3cqw;gap:2cqw}#song,#go{font-size:4.8cqw}#song em{font-size:2.8cqw}#mode{font-size:3.6cqw}#menu small{font-size:2.9cqw}}
+#menu{gap:.85cqw;padding:1.1cqw 1.4cqw;bottom:5%}
+#song,#stage,#browse,#prev,#next{box-shadow:none;padding:.45em;background:#4a3269;color:#96fff2;font-size:1.42cqw}
+#song{background:transparent;display:block;min-width:0;flex:1;color:#ffedc3;font-size:1.95cqw;padding:0}
+#title,.entry span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{display:flex;width:100%;gap:.7em;align-items:center}
+#browse,#stage{flex:1}#browse{background:#79eeda;color:#1d153e}
+#lib{background:#130e2aef;padding:4%;gap:1.3em;font-size:1.55cqw}
+#lib button{padding:.65em 1em;box-shadow:none}
+#lib header{width:100%;display:flex;align-items:center;gap:1em}
+#lib header strong{flex:1;font-size:1.7em;color:#fff1d4}
+#close,.entry button{background:#382655;color:#ffe8d2}
+#list{flex:1;width:100%;overflow:auto;touch-action:pan-y;scrollbar-color:#966dad #241d46}
+#list *{touch-action:pan-y}
+.entry{display:flex;margin-bottom:.65em;gap:.4em}
+.entry button:first-child{flex:1;min-width:0;display:flex;align-items:center;text-align:left;gap:1em;font-size:1.15em}
+.entry i{display:grid;place-items:center;color:#261845;font-size:1.6em;width:1.8em;height:1.8em;flex:none;font-style:normal;box-shadow:inset -.15em -.15em #0002}
+.entry span{flex:1}.entry small{display:block;margin-top:.4em;font-size:.7em;color:#cbb5e2}
+.entry.active button:first-child{background:#483068;box-shadow:inset .28em 0 #70ffde!important}
+.entry strong{color:#84fbeb}
+#status{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffdb89}
+#lib label{display:flex;align-items:center;gap:.6em}
+#save{width:1.2em;height:1.2em;accent-color:#6fffd8}
+button:hover{filter:brightness(1.22)}
+#panel.full h1{animation:bounce .6s infinite alternate}
+@keyframes bounce{to{transform:scale(1.1);text-shadow:0 0 1em #ff67b2}}
+@media(max-aspect-ratio:1/1){#lib,#prev,#next,#browse,#stage{font-size:3.5cqw}#song{font-size:4.4cqw}#menu{gap:2cqw;padding:3cqw;bottom:3%}#lib header{gap:.55em}.entry button:first-child{font-size:1em}#lib button{padding:.7em}}
+#menu{gap:.72cqw}
+#mode{font-size:1.27cqw;padding:.52em 0}
+#training,#watch,#effects{background:#432b66;color:#ffeab4;box-shadow:none;flex:1;padding:.62em .15em;font-size:1.31cqw;letter-spacing:0}
+#watch{background:#63325f;color:#ffc1df}
+#effects{color:#99ffeb}
+#panel.full{background:radial-gradient(ellipse at center,#1d104ccc,#1a103699 65%,#26114066)}
+#panel.full h1{font-size:6cqw;color:#fff2ae;text-shadow:0 .09em #dd5575,0 .15em #32104c;animation:win .62s ease-out both}
+@keyframes win{0%{transform:scale(.35) rotate(-8deg)}65%{transform:scale(1.14) rotate(2deg)}100%{transform:scale(1)}}
+#panel.full p{border:.1em solid #ffdf7f}
+#panel.full:before,#panel.full:after{content:"✦　★　✧　★　✦";position:absolute;top:5%;color:#ffd979;font-size:2.7cqw;animation:sway 1.2s infinite alternate;pointer-events:none}
+#panel.full:after{top:auto;bottom:4%;color:#87ffef}
+@keyframes sway{to{transform:translateY(.45em) scale(1.17)}}
+@media(max-aspect-ratio:1/1){#mode,#training,#watch,#effects{font-size:3.25cqw}#menu{gap:1.8cqw}#panel.full h1{font-size:10cqw}#panel.full:before,#panel.full:after{font-size:6cqw}#pause{top:1%;padding:.2em .5em}}
+@media(prefers-reduced-motion: reduce){#panel.full h1,#panel.full:before,#panel.full:after{animation:none}}
+#restore{background:#53367a;color:#a3fffa}
+#info{letter-spacing:.03em!important}
+#lib .entry small{white-space:normal;overflow-wrap:anywhere}
+@media(max-aspect-ratio:1/1){#lib header strong{font-size:1.1em}#lib header button{font-size:.9em;padding:.6em .45em}}
+#shake{position:absolute;left:3%;top:5%;padding:.6em .9em;color:#8fffe9;background:#382655;box-shadow:none;font-size:1.45cqw}
+@media(max-aspect-ratio:1/1){#shake{font-size:3.6cqw}}
+#touch{display:none}
+html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none}
+body{height:100vh;height:100dvh;margin:0}
+#list,#list *{touch-action:pan-y}
+@media(pointer:coarse),(max-aspect-ratio:1/1){
+ #touch{display:block}#desktop{display:none}
+ button{-webkit-tap-highlight-color:transparent}
+}
+@media(max-aspect-ratio:1/1){
+ main{height:100vh;height:100dvh}
+ #menu{width:94%;left:3%;bottom:2.2%;gap:min(1.65cqw,1vh);padding:2.5cqw}
+ #title{font-size:clamp(16px,5cqw,26px)}
+ #info,#menu small{font-size:clamp(12px,3.2cqw,17px)}
+ #prev,#next,#stage,#browse,#training,#effects,#watch,#mode{font-size:clamp(12px,3.45cqw,20px);min-height:min(42px,6.4dvh);letter-spacing:0}
+ #go{font-size:clamp(18px,5cqw,26px)}
+ #pause{min-width:40px;min-height:38px;right:2%;top:.6%;font-size:18px;padding:0}
+ #lib{font-size:clamp(14px,3.65cqw,19px);padding:3%;gap:1em}
+ #lib header{flex-wrap:wrap}#lib header strong{flex-basis:100%}
+ #lib header button{flex:1;font-size:1em}
+ #status{white-space:normal;font-size:.92em}
+ #panel{gap:1.25em}
+}
+@media(min-aspect-ratio:1/1) and (pointer:coarse){#pause{min-height:34px;min-width:38px}}
+</style><main><canvas></canvas>
+<section id=menu>
+<div class=bar><button id=prev>上首</button><button id=song><span id=title></span><em id=info></em></button><button id=next>下首</button></div>
+<div class=bar><button id=browse>曲库 / ＋导入</button><button id=stage></button></div>
+<button id=mode></button><button id=go>开始演奏</button><div class=bar><button id=training>12 秒练习</button><button id=watch>全连演示</button><button id=effects></button></div><small><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
+<section id=lib hidden><header><strong>我的曲库</strong><button id=restore>载入已保存</button><button id=add>＋ 导入歌曲</button><button id=close>返回大厅</button></header>
+<input hidden id=files type=file multiple accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4">
+<div id=list></div><label><input type=checkbox id=save>在此浏览器保存新导入的歌曲（仅本机）</label>
+<div id=status>可多选 MP3、WAV、M4A 等音频　·　点击曲目进入大厅</div></section>
+<button id=pause hidden>Ⅱ</button>
+<section id=panel hidden><button id=shake hidden></button><h1></h1><p></p><button id=resume></button><button id=again>返回主界面</button></section></main>
+<script>
+'use strict'
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('#menu'),panel=$('#panel'),pause=$('#pause'),resume=$('#resume'),mode=$('#mode')
+let W,H,mobile,state='menu',hard=false,ac,out,start,beat=.48,step,notes,combo,max,counts,feedback,fx=[],flash=[],noise,score=0
+const ink='#20163e',mint='#72ffea',pink='#ff80b4',gold='#ffda83',white='#fff6de',colors=[mint,pink,gold,'#b49aff']
+function resize(){let r=c.clientWidth/c.clientHeight;mobile=r<=1;W=c.width=mobile?240:480;H=c.height=Math.round(W/r)}
+onresize=resize;resize()
+function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function line(x,y,X,Y,col){let n=Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y)));for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,1,1,col)}
+function label(s,x,y,size,col=white){g.fillStyle=col;g.font='bold '+size+'px monospace';g.textAlign='center';g.fillText(s,Math.round(x),Math.round(y))}
+const letters={N:'11001 11001 11101 10101 10111 10011 10011',E:'11111 10000 10000 11110 10000 10000 11111',O:'01110 11011 10001 10001 10001 11011 01110',P:'11110 10011 10001 10011 11110 10000 10000',A:'01110 11011 10001 11111 10001 10001 10001',W:'10001 10001 10001 10101 10101 11111 01010',S:'01111 11000 10000 01110 00001 00011 11110'}
+function logo(x,y,s){for(let [dy,b,col] of [[5,3,ink],[0,3,ink],[3,0,'#b94376'],[0,0,null]])['NEON','PAWS'].forEach((word,j)=>[...word].forEach((ch,i)=>letters[ch].split(' ').forEach((row,k)=>[...row].forEach((v,l)=>{if(+v)box(x+(i*6+l)*s-b+Math.floor((7-k)*.7),y+(j*8+k)*s+dy-b,s+2*b,s+2*b,col||(j?k<4?mint:'#4ed9dd':k<4?white:gold))}))))}
+const cat=[
+'       ########       ',
+'     ##pppppppp##     ',
+'    #pp########pp#    ',
+'   #p##        ##p#   ',
+'   ###          ###   ',
+'   #ww##      ##ww#   ',
+'   #wpww######wwpw#   ',
+'   #wpwwwwwwwwwwpw#   ',
+'  #wwwwwwwwwwwwwwww#  ',
+' ###wwwwwwwwwwwwww### ',
+'#pm#wwwwwwwwwwwwww#mp#',
+'#pm#www##wwww##www#mp#',
+'#pm#www##wwww##www#mp#',
+'#pm#wppwww##wwwppw#mp#',
+' ##wwwwwwwwwwwwwwww## ',
+'   ##ssssssssssss##   ',
+'     #pppppppppp#     ',
+'    #wwppppppppww#    ',
+'    #swwwwppwwwws#    ',
+'   #sswwwwwwwwwwss#   ',
+'   #ssw#wwwwww#wss#   ',
+'   #ssw#wwwwww#wss#   ',
+'   #swww#ssss#wwws#   ',
+'    ##############    ']
+function disc(x,y,r,col){
+for(let i=-r;i<=r;i++){let h=Math.round(Math.sqrt(r*r-i*i));box(x-h,y+i,2*h+1,1,col)}}
+function star(x,y,k,col){box(x-k,y,2*k+1,1,col);box(x,y-k,1,2*k+1,col);if(k>2)box(x-1,y-1,3,3,col)}
+function grapes(x,y,z){
+for(let j=0;j<4;j++)for(let i=0;i<4-j;i++){
+ let a=x+(i+j*.5-1.5)*z*2,b=y+j*z*1.65
+ disc(a,b,z+1,'#21143e');disc(a,b,z,'#8143bc');disc(a,b-1,z-1,'#b760cf');box(a-1,b-2,2,1,'#ffb6e6')
+}}
+function vineyard(t,floor,r){
+let night=state==='menu'||state==='loading'?0:Math.min(1,Math.max(0,(t/duration-.15)/.35)),cx=mobile?W*.67:W*(menu.hidden?.785:.59),cy=floor-(mobile?76:menu.hidden?144:90)
+box(0,0,W,floor,'rgba(28,16,82,'+night*.82+')')
+for(let i=0;i<52;i++){let a=r()*W,b=r()*floor*.65;if(Math.sin(3*t+i)>.55)star(a,b,2,white)}
+disc(cx,cy,34,'#ffe69944');disc(cx,cy,29,night>.58?'#fff6da':'#fff2aa')
+if(night>.58)disc(cx+10,cy-9,23,'#44336e')
+for(let i=0;i<20;i++){let a=(r()*(W+120)+t*(2+i%4))%(W+120)-80,b=cy-50+r()*73
+box(a,b,12+r()*54,1,'#ffccc699');box(a+8,b-2,6+r()*16,2,'#ffc5b78a')}
+for(let j=0;j<3;j++)for(let i=0;i<W;i++){
+let h=62-13*j+10*Math.sin(i/38+j)+5*Math.sin(i/15+j*6)+Math.sin(i/4)*1.8+r()*2
+box(i,floor-h,1,h+1,['#b25e91','#864884','#57356c'][j])}
+let mx=Math.round(W*(menu.hidden?.246:.49)),my=floor-51
+for(let j=0;j<30;j++)box(mx-6-j*.13,my+j,13+j*.26,1,'#ffbb91')
+box(mx+4,my,5,30,'#b55678');box(mx-2,my+14,4,7,ink)
+for(let j=0;j<10;j++)box(mx-j,my-8+j,j*2+1,1,'#793456')
+for(let i=0;i<4;i++){let a=t*.37+i*Math.PI/2
+for(let j=1;j<24;j++)box(mx+Math.cos(a)*j-1,my+Math.sin(a)*j-1,j<7?2:4,j<7?2:4,ink)}
+disc(mx,my,2,gold)
+for(let j=0;j<26;j++){
+let y=floor-26+j;box(0,y,W,1,'#d67880')
+for(let i=-16;i<=16;i++){
+let a=mx+i*(9+j*1.55),w=6+j*1.1
+box(a,y,w,1,'#46265e');box(a,y,w*.68,1,'#7b3e75')
+if(r()>.3)box(a+r()*w*.6,y,2,1,'#f89a87')}}
+box(0,floor,W,H,ink)
+for(let y=floor;y<H;y+=10){box(0,y,W,8,'#47254e');box(0,y,W,1,'#945072');for(let i=0;i<32;i++)box(r()*W,y+2+r()*5,r()*21,1,'#602e5c')}
+box(0,floor,W,2,gold)
+for(let i=0;i<W;i++){
+let v=9+8*Math.sin(i*.033)+6*Math.cos(.07*i)+r()*4
+box(i,0,1,v,'#211339')
+if(i%4===0){box(i,v-4,5,5,'#452255');box(i+2,v,3,3,'#793668')}}
+for(let [a,b] of [[.04,18],[.55,14],[.89,15],[.97,20]])grapes(W*a+Math.sin(t+a*6)*2,b,4)
+for(let i=0;i<55;i++){let a=(r()*W+Math.sin(i+t)*6),b=(r()*H+H-(t*6)%H)%H
+box(a-1,b-1,4,4,'#ffe88532');box(a,b,2,2,i%3?gold:mint)}
+}
+function deck(x,y,t,p){
+box(x-55,y,110,25,ink);box(x-53,y+2,106,14,'#99518b');box(x-52,y+3,104,10,'#643674')
+for(let d of [-1,1]){
+let a=x+32*d
+for(let j=0;j<5;j++)box(a-16+j*2,y+5+j,32-4*j,1,ink)
+box(a+11*Math.sin(t*4),y+6+2*Math.cos(t*4),3,2,white);box(a-3,y+6,6,2,pink)
+for(let i=0;i<4;i++)box(a-13+i*8,y+18,5,3,colors[(i+Math.floor(t*4))%4])
+}
+for(let i=0;i<7;i++){let h=Math.round((.5+.5*Math.sin(t*9+i))*5+p*5);box(x-12+i*4,y+12-h,2,h,mint)}
+}
+function jewel(x,y,d,col){
+box(x+1,y-4,d-2,9,ink);box(x+4,y-7,d-8,15,ink)
+box(x+3,y-4,d-6,9,col);box(x+6,y-5,d-12,11,col);box(x+6,y-4,d-12,2,white)
+box(x+6,y+3,d-12,2,'#240d554f')
+for(let i=-3;i<=3;i++)box(x+d/2-3+Math.abs(i),y+i,7-2*Math.abs(i),1,ink)
+box(x+d/2-1,y-1,3,3,white)
+}
+
+function pop(text,x,y,size,col){
+ label(text,x+1,y+2,size,ink);label(text,x,y,size,col)
+}
+function ray(x,y,X,Y,r,col){
+ g.fillStyle=col;g.beginPath();g.moveTo(x-2,y);g.lineTo(X-r,Y);g.lineTo(X+r,Y);g.lineTo(x+2,y);g.closePath();g.fill()
+}
+function concert(t,floor){
+ let fire=t<fireUntil,punch=decay(t-impact,.22),surge=decay(t-burst,.8),amp=Math.max(drums,punch)
+ if(mobile||reduced)return
+ box(0,0,W,H,fire?'#2d065681':'#110c393c')
+ g.save();g.globalCompositeOperation='lighter'
+ for(let side of [-1,1]){
+  let origin=W/2+side*108
+  for(let k=0;k<4;k++){
+   let x=origin+side*(k*24-34),dst=x+side*(80*Math.sin(t*(fire?2.8:1.2)+k*.8)+k*16)
+   g.globalAlpha=(fire?.17:.055)+.07*amp
+   ray(x,floor,dst,0,12+amp*12,colors[(k+stage)%4])
+   g.globalAlpha=fire?.52:.23;ray(x,floor,dst,0,1,colors[(k+stage)%4])
+  }
+  if(fire||punch>0){
+   for(let k=0;k<22;k++){
+    let u=(k*.419+t*(fire?1.5:.73))%1
+    let x=side*(96+u*169),y=(k*97%321-160)*(.6+u)
+    g.globalAlpha=(.25+.55*punch)*Math.sin(u*Math.PI)
+    line(W/2+x,H*.53+y,W/2+x*1.18,H*.53+y*1.18,colors[k%4])
+   }
+  }
+  if(fire||combo>=10){
+   for(let j=0;j<2;j++){
+    let u=(t*.87+j*.51+(side>0?.28:0))%1,rr=(1-(1-u)**3)*38
+    let x=W/2+side*(125+j*66),y=34+18*j+u*u*16
+    for(let k=0;k<18;k++){
+     let a=k*6.283/18;g.globalAlpha=(1-u)*.96
+     star(x+Math.cos(a)*rr,y+Math.sin(a)*rr,1,colors[(k+j)%4])
+    }
+   }
+  }
+ }
+ g.restore()
+ if(surge>0)box(0,0,W,H,'rgba(255,171,65,'+surge*.17+')')
+}
+function crowd(t){
+ if(mobile)return
+ let fire=t<fireUntil
+ for(let k=0;k<39;k++){
+  let x=k*13,side=x<W/2?-1:1,b=H-8-(k*41%9)-Math.round((fire?7:3)*Math.sin(6*t+k*.74))-(reduced?0:drums*4)
+  box(x-6,b+4,14,30,'#120d29');disc(x,b,5,'#120d29')
+  if(k%3){
+   let dx=6*Math.sin(t*(fire?8:4)+k*.42),y=b-6-(k%5)
+   line(x+side*4,b+5,x+dx+side*5,y,ink)
+   let a=x+dx+side*5;line(a,y,a+dx,y-9,colors[k%4]);line(a+1,y,a+1+dx,y-9,white)
+  }
+ }
+}
+function mascot(x,y,s,t,pulse){
+ let fire=t<fireUntil
+ if(fire){
+  box(x-35,y+39,70,7,ink)
+  for(let a of [-22,4]){
+   box(x+a,y+40,19,11,ink);box(x+a+2,y+41,15,7,'#3a2864')
+   for(let j=0;j<2;j++)line(x+a+4+j*6,y+46,x+a+8+j*6,y+41,mint)
+  }
+  for(let j=0;j<3;j++){let h=j===1?12:9;box(x+j*9-11,y-h,5,h,gold);star(x+j*9-9,y-h-1,2,white)}
+  box(x-11,y-5,23,6,gold)
+ }
+ for(let z of [-1,1]){
+  let lift=(z===-1?pulse:drums)*(fire?14:8),a=x+z*(21+Math.sin(7*t+z)*4),b=y+23*s-2-lift
+  disc(a,b,8,ink);disc(a,b,6,white);box(a-3,b,6,3,pink)
+ }
+}
+function trail(n,a,b,y,d,speed,t){
+ let top=Math.max(0,y-(n.end-t)*speed),col=colors[n.lane],cx=a+d/2,h=b-top
+ if(h<=0)return
+ let w=n.holding?d-10:d-16
+ box(cx-w/2-2,top,w+4,h,ink);box(cx-w/2,top,w,h,col)
+ box(cx-w/2+3,top,w-6,h,n.holding?'#ffffff55':'#24184fb2')
+ for(let i=0;i<h-7;i+=17){
+  let yy=top+i+2
+  for(let k=0;k<4;k++)box(cx-7+k,yy+k,14-k*2,1,n.holding?white:col)
+ }
+ box(cx-w/2-1,top-3,w+2,5,white);box(cx-w/2+2,top-2,w-4,2,col)
+ if(h>24&&!n.holding){box(cx-13,b-24,26,13,ink);label('长按',cx,b-14,10,white)}
+}
+function burstFX(x,y,d,t){
+ for(let i=0;i<4;i++){
+  let a=x+d*(i+.5),age=t-lastStrike[i],p=decay(age,.27),active=holds[i],col=colors[i]
+  if(active){
+   p=.74+.15*Math.cos(t*24)
+   for(let j=0;j<12;j++){
+    let u=(t*2.8+j*.27)%1
+    star(a+Math.sin(t*7+j*13)*16,y-u*35,1,j%2?white:col)
+   }
+  }
+  if(!p)continue
+  g.save();g.globalCompositeOperation='lighter'
+  let glow=g.createLinearGradient(a,y,a,y-78)
+  glow.addColorStop(0,col);glow.addColorStop(1,col+'00')
+  g.globalAlpha=p*(reduced?.2:active?.35:.62)
+  box(a-d/2+1,y-78,d-2,78,glow)
+  g.globalAlpha=p
+  let r=active?17:8+(1-p)*23
+  for(let j=0;j<32;j++){
+   let u=j*Math.PI/16
+   box(a+Math.cos(u)*r,y+Math.sin(u)*r*.47,3,2,col)
+  }
+  star(a,y,Math.round(5+p*9),white);box(a-20*p,y-1,40*p,3,white)
+  g.restore()
+ }
+ fx=fx.filter(f=>t-f.t<f.len)
+ for(let f of fx){
+  let u=t-f.t,a=x+(f.l+.5)*d+u*f.x,b=y+u*f.y+185*u*u
+  if(u<.16)line(a,b,a-f.x*.036,b-f.y*.036,f.col)
+  star(a,b,u<.13?2:1,f.col)
+ }
+}
+function leftPanel(t){
+ const fire=t<fireUntil,pc=fire?(fireUntil-t)/7:gauge/8,hot=fire?gold:mint,pulse=decay(t-impact,.2)
+ const intact=!counts[2],name=practice?(demo?'全连演示':'长按练习'):current.name
+ if(!mobile){
+  box(11,24,124,30,'#191034ed');box(11,24,3,30,hot)
+  label(name.length>14?name.slice(0,12)+'…':name,73,37,name.length>10?8:10)
+  label(clock(Math.max(0,t))+' / '+clock(duration),73,49,8,pink)
+  box(13,65,120,105,'#190f32df')
+  box(12,65,122,2,hot);box(12,168,122,2,hot)
+  label(intact?'★  全连保持  ★':'最高连击 '+max,73,82,10,intact?gold:white)
+  pop(combo,73,117,33+Math.round(pulse*6),hot)
+  label('C O M B O',73,130,9,white)
+  label(fire?'★  FEVER  ★':'能量  '+gauge+' / 8',73,146,fire?13:10,hot)
+  for(let i=0;i<16;i++)box(19+i*6.8,152,5,9,i<pc*16?fire?(i%2?gold:pink):mint:'#503565')
+  for(let i=0;i<26;i++){
+   let a=i*4.2+19,h=Math.floor((spectrum?spectrum[Math.floor(i**1.4)]/10:0)+2+pulse*6)
+   for(let j=0;j<h;j+=4)box(a,203-j,3,3,j>18?gold:colors[Math.floor(i/7)])
+  }
+  if(fire)pop('FEVER!',W-72,62,20+Math.floor(pulse*4),gold)
+  else if(demo)pop('AUTO PLAY',W-72,62,13,mint)
+  if(t>=0&&practice&&t-stamp>.65)pop('长条按到底',W-72,81,10,white)
+  if(t-lastFC<2)pop('FULL COMBO',73,222,16,gold)
+ }else{
+  box(0,H-27,W,27,ink);box(5,H-5,(W-10)*pc,3,hot)
+  label(intact?'★ 全连保持':'最高 '+max,47,H-12,10,gold)
+  label(demo?'演示':fire?'FEVER!':'能量 '+gauge+'/8',W-47,H-12,10,hot)
+ }
+}
+function verdict(t,y){
+ let px=mobile?W/2:W-72,py=mobile?H-12:105
+ let n=holds.find(Boolean)
+ if(!mobile&&(n||feedback&&t-feedback.t<.4)){
+  box(px-53,py-17,106,22,'#191035ec')
+  box(px-53,py+5,106,1,n?colors[n.lane]:gold)
+ }
+ if(n){pop('按住 '+keys[n.lane].toUpperCase(),px,py,mobile?11:15,colors[n.lane]);return}
+ if(feedback&&t-feedback.t<.4){
+  let v=feedback.v,age=t-feedback.t
+  let msg=v===2&&feedback.tail?'长按中断':v===2?'MISS':v===0?'PERFECT':'GOOD'
+  pop(msg,px,py-(mobile?0:age*5),mobile?11:16+Math.round(4*decay(age,.16)),[gold,mint,pink][v])
+ }
+ if(!mobile&&t-stamp<.65&&combo>0)pop('× '+combo,px,81,13,gold)
+}
+
+function scene(t){
+let home=state==='menu'||state==='loading',pulse=home?.55+.45*Math.cos(t*6.283/beat):feedback&&feedback.v!==2?Math.max(0,1-(t-feedback.t)*5):0
+
+let sky=g.createLinearGradient(0,0,0,H*.8);['#241953','#61448e','#da679b','#ff987d','#ffce89'].forEach((v,i)=>sky.addColorStop(i/4,v));box(0,0,W,H,sky)
+let seed=423,r=()=>((seed=seed*16807%2147483647)/2147483647),floor=Math.floor(H*(mobile&&home?Math.min(.62,1-174/H):.77)),sun=mobile?W*.68:W*.63,sy=floor-64
+for(let i=0;i<80;i++){let x=r()*W,y=r()*H*.45;box(x,y,1,1,white);if(Math.sin(t*2+i)>.96){box(x-2,y,5,1,white);box(x,y-2,1,5,white)}}
+if(stage===4)vineyard(t,floor,r);else if(stage===1||stage===3)landscape(t,floor,r);else{for(let y=-42;y<=42;y++){let dx=Math.sqrt(1764-y*y);if(y<7||y%6>1)box(sun-dx,sy+y,2*dx,1,y<0?'#fff1ae':gold)}
+for(let i=0;i<23;i++){let x=(r()*(W+100)+t*3)%(W+100)-100,y=sy+r()*62-46;box(x,y,r()*66+15,2,'#ffb494');box(x+10,y-2,r()*32,2,'#ffb494')}
+for(let j=0;j<3;j++)for(let x=-5;x<W;){let w=9+Math.floor(r()*23),h=Math.floor(12+r()*55+j*6-25*Math.max(0,1-Math.abs(x-sun)/65)),y=floor-h+j*9,col=['#ab568b','#633e80','#382859'][j];box(x,y,w,floor-y,col);box(x+3,y-4,w/2,5,col);if(r()<.35){box(x+5,y-17,1,16,col);box(x+5,y-17,2,2,pink)}for(let a=3;a<w-3;a+=5)for(let b=y+4;b<floor;b+=7)if(r()<.36)box(x+a,b,2,3,r()<.6?gold:pink);x+=w+1}
+let pole=W-32;box(pole,25,5,floor,ink);for(let a of [34,47]){box(pole-16,a,37,3,ink);for(let i=-13;i<=15;i+=7)box(pole+i,a-4,2,5,ink)}
+for(let i=0;i<W;i++)for(let j of [0,11])box(i,30+j+.19*(i-pole)-.00095*(i-pole)**2,1,1,ink)
+box(0,floor,W,H,ink);box(0,floor,W,3,'#ac548a');box(0,floor+5,W,2,'#553267')
+for(let i=0;i<48;i++)box(r()*W,floor+9+r()*(H-floor),r()*34,2,'#31204f')
+}
+if(stage===2){box(0,0,W,H,'#15175088');for(let i=0;i<145;i++){let a=(r()*W+W-t*50%W)%W,b=(r()*H+t*155)%H;line(a,b,a-2,b+6,'#98eaff77')}}
+if(!home)concert(t,floor)
+let x=mobile?W/2:W*(home?.762:.844),s=mobile?Math.max(2,Math.min(4,Math.floor(H/146))):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
+for(let i=0;i<31;i++){let a=x+5*s+i,b=floor-10-(i/31)**3*(20+8*Math.sin(t*4));box(a,b,11,12,ink);box(a+2,b+2,7,8,'#e0b7cc')}
+cat.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!=' ')box(x+(i-11)*s,y+j*s+(j<17?bob:0),s,s+(j==16?3:0),{'#':j==11&&t%4<.12?white:ink,w:white,p:pink,m:mint,s:'#e0b7cc'}[v])}))
+for(let i=0;i<3;i++){let a=x-54+i*48,b=y-7-12*(i%2)+Math.sin(t*4+i)*4;box(a,b,6,4,ink);box(a+4,b-9,2,10,ink);box(a+5,b-9,5,3,ink);box(a+1,b,4,3,mint)}
+deck(x,floor-6,t,home?pulse:energy)
+if(!home&&!mobile){mascot(x,y+ bob,s,t,pulse);crowd(t)}
+if(home){
+let s=mobile?Math.min(4,Math.floor(H/118)):5
+if(!mobile||H>355)logo((mobile?W*.5:117)-11.5*s,mobile?11:20,s)
+if(!mobile){label(['NEON ROOFTOP','STAR EXPRESS','RAIN CITY','SUNSET BAY','VINEYARD'][stage]+'   /   '+clock(current.duration),x,H-17,8,white)
+for(let i=0;i<2;i++)star(32+i*170,67+Math.sin(t*3+i)*8,4,white)}
+}
+}
+function tone(time,f,d,v,wave,end){
+let a=ac.createGain(),o=wave==='noise'?ac.createBufferSource():ac.createOscillator()
+if(wave==='noise')o.buffer=noise
+else{o.type=wave;o.frequency.value=f;if(end)o.frequency.exponentialRampToValueAtTime(end,time+d)}
+a.gain.setValueAtTime(0,time);a.gain.linearRampToValueAtTime(v,time+.007);a.gain.exponentialRampToValueAtTime(.0001,time+d)
+o.connect(a);a.connect(out);o.start(time);o.stop(time+d+.01)}
+const hz=n=>440*2**((n-69)/12)
+function music(t){
+ while(step<0&&step*beat/2<t+.22){
+  if(step%2===0)tone(start+step*beat/2,800,.08,.08,'sine')
+  step++
+ }
+}
+let spectrum,meter,energy=0,track,source,duration=246.21,trainingAudio
+const song=$('#song'),go=$('#go')
+const charts=[[[140, 3], [188, 0], [236, 3], [284, 2], [332, 1], [380, 3], [428, 0], [475, 3], [523, 2], [571, 3], [620, 0], [668, 3], [716, 0], [764, 1], [812, 2], [860, 0], [908, 3], [956, 0], [1004, 3], [1052, 2], [1100, 1], [1148, 2], [1196, 0], [1243, 3], [1292, 0], [1339, 3], [1387, 0], [1436, 3], [1484, 0], [1532, 1], [1580, 2], [1662, 0], [1724, 3], [1771, 0], [1820, 3], [1867, 2], [1913, 1], [1963, 2], [2011, 0], [2059, 3], [2109, 2], [2156, 3], [2204, 1], [2252, 0], [2298, 3], [2348, 1], [2396, 2], [2444, 0], [2492, 3], [2540, 1], [2588, 3], [2636, 2], [2681, 1], [2731, 2], [2779, 0], [2827, 3], [2876, 2], [2924, 3], [2971, 1], [3020, 0], [3067, 3], [3116, 0], [3163, 2], [3211, 0], [3260, 3], [3307, 1], [3357, 3], [3404, 2], [3451, 0], [3500, 2], [3547, 0], [3595, 3], [3644, 0], [3691, 3], [3739, 1], [3788, 0], [3835, 3], [3883, 1], [3931, 3], [3979, 0], [4026, 3], [4076, 1], [4123, 3], [4171, 2], [4219, 0], [4267, 3], [4315, 0], [4363, 3], [4411, 2], [4459, 3], [4507, 1], [4556, 0], [4603, 3], [4652, 1], [4700, 2], [4747, 0], [4795, 3], [4844, 1], [4892, 3], [4939, 2], [4987, 1], [5035, 2], [5084, 0], [5131, 3], [5178, 2], [5228, 3], [5275, 1], [5323, 0], [5371, 3], [5420, 1], [5468, 2], [5516, 0], [5563, 3], [5612, 1], [5660, 3], [5707, 2], [5755, 1], [5804, 2], [5851, 0], [5899, 3], [5947, 2], [5996, 3], [6068, 0], [6139, 3], [6223, 0], [6295, 1], [6379, 2], [6428, 0], [6475, 3], [6523, 1], [6572, 3], [6619, 2], [6668, 0], [6716, 2], [6764, 0], [6811, 3], [6860, 0], [6908, 3], [6956, 1], [7004, 0], [7076, 3], [7148, 1], [7196, 2], [7243, 0], [7292, 3], [7340, 1], [7388, 3], [7436, 2], [7484, 1], [7531, 2], [7580, 0], [7627, 3], [7678, 2], [7723, 0], [7772, 1], [7820, 0], [7868, 3], [7914, 1], [7962, 2], [8012, 0], [8059, 3], [8107, 1], [8155, 3], [8203, 2], [8250, 1], [8300, 2], [8347, 0], [8396, 3], [8444, 0], [8492, 3], [8539, 1], [8588, 0], [8633, 3], [8683, 1], [8731, 2], [8804, 0], [8875, 3], [8924, 1], [8995, 3], [9067, 2], [9115, 1], [9163, 2], [9211, 0], [9260, 3], [9308, 2], [9355, 3], [9403, 0], [9452, 3], [9499, 0], [9547, 1], [9595, 2], [9643, 0], [9691, 3], [9740, 1], [9788, 3], [9835, 0], [9945, 1], [10027, 2], [10076, 0], [10124, 3], [10170, 2], [10219, 3], [10267, 1], [10315, 0], [10363, 3], [10412, 0], [10459, 2], [10508, 0], [10554, 3], [10603, 0], [10650, 3], [10723, 2], [10795, 1], [10843, 2], [10892, 0], [10938, 3], [10987, 2], [11036, 0], [11083, 1], [11131, 0], [11179, 3], [11228, 1], [11276, 2], [11322, 0], [11372, 3], [11419, 1], [11467, 3], [11516, 2], [11563, 1], [11635, 2], [11707, 0], [11755, 3], [11803, 2], [11851, 3], [11898, 1], [11947, 0], [11996, 3], [12044, 1], [12091, 2], [12140, 0], [12212, 3], [12260, 0], [12331, 3], [12403, 2], [12445, 1], [12500, 2], [12572, 0], [12620, 3], [12715, 2], [12762, 3], [12811, 1], [12859, 0], [12907, 3], [12955, 1], [13002, 2], [13051, 0], [13100, 3], [13184, 0], [13244, 3], [13292, 2], [13341, 1], [13388, 2], [13437, 0], [13484, 3], [13532, 2], [13580, 3], [13627, 1], [13676, 0], [13796, 3], [13843, 1], [13916, 2], [14012, 0], [14059, 3], [14107, 1], [14203, 3], [14252, 2], [14299, 1], [14396, 2], [14444, 0], [14491, 3], [14588, 2], [14635, 3], [14683, 1], [14756, 0], [14828, 3], [14876, 1], [14972, 2], [15019, 0], [15067, 3], [15116, 1], [15164, 3], [15212, 2], [15260, 1], [15355, 2], [15404, 0], [15452, 3], [15500, 2], [15548, 3], [15596, 1], [15643, 0], [15691, 3], [15739, 1], [15788, 3], [15835, 0], [15884, 3], [15931, 0], [15978, 3], [16027, 2], [16075, 0], [16123, 2], [16172, 0], [16220, 3], [16267, 2], [16315, 0], [16363, 1], [16411, 3], [16459, 0], [16507, 1], [16556, 3], [16603, 0], [16651, 3], [16700, 1], [16747, 3], [16795, 2], [16843, 1], [16891, 2], [16940, 0], [16988, 3], [17036, 2], [17083, 0], [17131, 1], [17179, 3], [17227, 0], [17275, 3], [17324, 2], [17372, 0], [17419, 3], [17467, 0], [17515, 3], [17564, 0], [17611, 3], [17660, 0], [17709, 3], [17750, 0], [17803, 2], [17901, 3], [17985, 1], [18090, 0], [18188, 3], [18235, 1], [18282, 2], [18475, 0], [18526, 3], [18584, 1], [18668, 3], [18740, 2], [18787, 1], [18836, 2], [18884, 0], [18943, 3], [19004, 2], [19051, 3], [19112, 1], [19172, 0], [19245, 3], [19291, 1], [19363, 2], [19436, 0], [19484, 3], [19556, 1], [19603, 3], [19652, 2], [19747, 1], [19820, 2], [19868, 0], [19915, 3], [19964, 2], [20012, 3], [20059, 1], [20120, 0], [20180, 3], [20228, 1], [20299, 2], [20371, 0], [20456, 3], [20516, 1], [20586, 3], [20636, 2], [20683, 1], [20731, 2], [20779, 0], [20827, 3], [20875, 2], [20924, 3], [20972, 1], [21019, 0], [21068, 3], [21115, 1], [21164, 2], [21211, 0], [21260, 3], [21308, 1], [21356, 3], [21404, 2], [21452, 1], [21499, 2], [21548, 0], [21596, 3], [21644, 2], [21691, 3], [21740, 1], [21787, 0], [21836, 3], [21883, 1], [21932, 2], [21980, 0], [22031, 3], [22075, 1], [22124, 3], [22172, 2], [22220, 1], [22268, 2], [22316, 0], [22364, 3], [22412, 2], [22459, 3], [22508, 0], [22555, 3], [22604, 0], [22651, 1], [22700, 2], [22747, 0], [22795, 3], [22844, 0], [22891, 3], [22939, 2], [22988, 1], [23036, 2], [23083, 0], [23132, 3], [23179, 2], [23227, 3], [23276, 0], [23323, 3], [23365, 0], [23419, 1], [23468, 2], [23516, 0], [23565, 3], [23612, 1], [23659, 3], [23708, 2], [23756, 1], [23803, 2], [23852, 0], [23899, 3], [23948, 2], [23996, 3], [24068, 1], [24140, 0], [24188, 3], [24235, 0], [24283, 2]], [[140, 3], [188, 0], [236, 3], [259, 2], [284, 1], [308, 2], [332, 0], [355, 3], [380, 0], [404, 3], [428, 0], [452, 3], [475, 0], [500, 1], [523, 2], [571, 0], [597, 3], [620, 0], [642, 3], [668, 2], [695, 1], [716, 2], [739, 0], [764, 3], [790, 2], [812, 3], [860, 0], [883, 3], [908, 0], [934, 1], [956, 3], [980, 0], [1004, 3], [1052, 1], [1076, 3], [1100, 2], [1148, 1], [1171, 2], [1196, 0], [1220, 3], [1243, 0], [1267, 3], [1292, 0], [1315, 3], [1339, 0], [1364, 1], [1387, 3], [1410, 0], [1436, 3], [1459, 1], [1484, 3], [1509, 2], [1532, 1], [1580, 2], [1627, 0], [1662, 3], [1698, 2], [1724, 3], [1748, 1], [1771, 3], [1795, 0], [1820, 1], [1846, 2], [1867, 0], [1891, 3], [1913, 1], [1963, 3], [1988, 2], [2011, 1], [2034, 2], [2059, 0], [2083, 3], [2109, 2], [2131, 3], [2156, 1], [2179, 0], [2204, 3], [2227, 1], [2252, 2], [2274, 0], [2298, 3], [2323, 1], [2348, 3], [2371, 2], [2396, 1], [2419, 2], [2444, 0], [2469, 3], [2492, 2], [2516, 3], [2540, 1], [2564, 0], [2588, 3], [2612, 1], [2636, 2], [2657, 0], [2681, 3], [2731, 1], [2755, 3], [2779, 2], [2805, 1], [2827, 2], [2851, 0], [2876, 3], [2924, 2], [2946, 3], [2971, 1], [2996, 0], [3020, 3], [3043, 1], [3067, 2], [3091, 0], [3116, 3], [3163, 1], [3188, 3], [3211, 2], [3235, 1], [3260, 2], [3284, 0], [3307, 3], [3329, 2], [3357, 3], [3380, 1], [3404, 0], [3427, 3], [3451, 0], [3500, 2], [3522, 0], [3547, 3], [3571, 1], [3595, 3], [3619, 2], [3644, 0], [3668, 2], [3691, 0], [3713, 3], [3739, 2], [3762, 3], [3788, 1], [3811, 0], [3835, 3], [3860, 1], [3883, 2], [3906, 0], [3931, 3], [3954, 1], [3979, 3], [4002, 2], [4026, 1], [4076, 2], [4097, 0], [4123, 3], [4147, 2], [4171, 3], [4195, 1], [4219, 3], [4243, 0], [4267, 3], [4291, 2], [4315, 0], [4338, 3], [4363, 0], [4387, 3], [4411, 2], [4435, 1], [4459, 2], [4482, 0], [4507, 3], [4531, 2], [4556, 3], [4579, 1], [4603, 0], [4627, 3], [4652, 1], [4674, 2], [4700, 0], [4724, 3], [4747, 1], [4771, 3], [4795, 2], [4819, 1], [4844, 2], [4865, 0], [4892, 3], [4915, 2], [4939, 3], [4963, 1], [4987, 0], [5011, 3], [5035, 1], [5059, 2], [5084, 0], [5107, 3], [5131, 1], [5154, 3], [5178, 2], [5203, 1], [5228, 2], [5250, 0], [5275, 3], [5299, 2], [5323, 3], [5347, 1], [5371, 0], [5395, 3], [5420, 1], [5443, 2], [5468, 0], [5491, 3], [5516, 1], [5540, 3], [5563, 2], [5589, 1], [5612, 2], [5638, 0], [5660, 3], [5683, 2], [5707, 3], [5731, 1], [5755, 0], [5779, 3], [5804, 1], [5827, 2], [5851, 0], [5875, 3], [5899, 1], [5924, 3], [5947, 2], [5972, 1], [5996, 2], [6044, 0], [6068, 3], [6116, 2], [6139, 3], [6164, 1], [6187, 0], [6223, 3], [6259, 1], [6295, 2], [6331, 0], [6356, 3], [6379, 1], [6404, 3], [6428, 2], [6475, 1], [6500, 2], [6523, 0], [6548, 3], [6572, 2], [6596, 3], [6619, 1], [6644, 0], [6668, 3], [6692, 1], [6716, 2], [6740, 0], [6764, 3], [6788, 1], [6811, 3], [6836, 2], [6860, 0], [6884, 2], [6908, 0], [6932, 3], [6956, 2], [6979, 3], [7004, 1], [7040, 0], [7076, 3], [7100, 1], [7123, 2], [7148, 0], [7171, 3], [7196, 1], [7221, 3], [7243, 2], [7268, 1], [7292, 2], [7317, 0], [7340, 3], [7364, 2], [7388, 3], [7412, 1], [7436, 0], [7461, 3], [7484, 1], [7508, 2], [7531, 0], [7555, 3], [7580, 1], [7627, 3], [7652, 2], [7678, 1], [7700, 2], [7723, 0], [7747, 3], [7772, 2], [7796, 3], [7820, 1], [7844, 0], [7868, 3], [7892, 1], [7914, 2], [7939, 0], [7962, 3], [7988, 1], [8012, 3], [8036, 2], [8059, 1], [8107, 2], [8132, 0], [8155, 3], [8180, 2], [8203, 3], [8227, 1], [8250, 0], [8300, 3], [8324, 1], [8347, 2], [8372, 0], [8396, 3], [8420, 1], [8444, 3], [8469, 2], [8492, 1], [8518, 2], [8539, 0], [8563, 3], [8588, 2], [8612, 3], [8633, 1], [8661, 0], [8683, 3], [8707, 1], [8731, 2], [8757, 0], [8780, 3], [8804, 1], [8826, 3], [8852, 2], [8875, 1], [8900, 2], [8924, 0], [8948, 3], [8972, 2], [8995, 3], [9019, 1], [9044, 0], [9067, 3], [9092, 1], [9115, 2], [9141, 0], [9163, 3], [9188, 1], [9211, 3], [9236, 2], [9260, 1], [9281, 2], [9308, 0], [9332, 3], [9355, 2], [9380, 3], [9403, 0], [9424, 3], [9452, 0], [9499, 3], [9524, 2], [9547, 0], [9571, 3], [9595, 1], [9621, 3], [9643, 2], [9667, 1], [9691, 2], [9740, 0], [9764, 3], [9788, 2], [9835, 0], [9908, 1], [9945, 0], [9968, 3], [10004, 0], [10027, 2], [10051, 0], [10076, 3], [10099, 1], [10124, 3], [10147, 2], [10170, 1], [10196, 2], [10219, 0], [10244, 3], [10267, 2], [10292, 3], [10315, 1], [10340, 0], [10363, 3], [10391, 1], [10412, 3], [10436, 0], [10459, 3], [10484, 1], [10508, 3], [10532, 2], [10554, 1], [10580, 2], [10603, 0], [10628, 3], [10650, 2], [10672, 3], [10698, 0], [10723, 3], [10747, 0], [10772, 1], [10795, 2], [10819, 0], [10843, 3], [10869, 1], [10892, 3], [10913, 2], [10938, 1], [10965, 2], [10987, 0], [11012, 3], [11036, 0], [11060, 3], [11083, 1], [11107, 0], [11131, 3], [11153, 1], [11179, 2], [11202, 0], [11228, 3], [11276, 1], [11300, 3], [11322, 2], [11349, 1], [11372, 2], [11395, 0], [11419, 3], [11445, 2], [11467, 3], [11491, 1], [11516, 0], [11540, 3], [11563, 1], [11588, 2], [11611, 0], [11635, 3], [11660, 1], [11684, 3], [11707, 2], [11732, 1], [11755, 2], [11780, 0], [11803, 3], [11828, 2], [11851, 3], [11876, 1], [11898, 0], [11923, 3], [11947, 1], [11970, 2], [11996, 0], [12020, 3], [12044, 1], [12067, 3], [12091, 2], [12115, 1], [12140, 2], [12164, 0], [12187, 3], [12212, 2], [12235, 3], [12260, 0], [12284, 3], [12308, 0], [12331, 1], [12367, 2], [12403, 0], [12445, 3], [12500, 1], [12524, 3], [12547, 2], [12572, 1], [12620, 2], [12656, 0], [12680, 3], [12715, 2], [12740, 3], [12762, 1], [12788, 0], [12811, 3], [12836, 1], [12859, 2], [12886, 0], [12907, 3], [12955, 1], [12980, 3], [13002, 2], [13027, 1], [13051, 2], [13074, 0], [13100, 3], [13124, 2], [13148, 3], [13184, 0], [13220, 3], [13244, 0], [13267, 1], [13292, 2], [13316, 0], [13341, 3], [13364, 1], [13388, 3], [13412, 2], [13437, 1], [13460, 2], [13484, 0], [13511, 3], [13532, 2], [13556, 3], [13580, 1], [13604, 0], [13627, 3], [13652, 1], [13676, 2], [13701, 0], [13730, 3], [13772, 1], [13796, 3], [13820, 2], [13843, 1], [13868, 2], [13892, 0], [13916, 3], [13951, 2], [13988, 3], [14012, 1], [14038, 0], [14059, 3], [14083, 1], [14107, 2], [14143, 0], [14179, 3], [14203, 1], [14228, 3], [14252, 2], [14276, 1], [14299, 2], [14335, 0], [14372, 3], [14396, 2], [14419, 3], [14444, 1], [14491, 0], [14527, 3], [14552, 1], [14588, 2], [14612, 0], [14635, 3], [14660, 1], [14683, 3], [14708, 2], [14732, 1], [14756, 2], [14779, 0], [14804, 3], [14828, 2], [14852, 3], [14876, 1], [14912, 0], [14936, 3], [14972, 1], [14995, 2], [15019, 0], [15067, 3], [15092, 1], [15116, 3], [15141, 2], [15164, 1], [15187, 2], [15212, 0], [15237, 3], [15260, 2], [15296, 3], [15320, 1], [15355, 0], [15380, 3], [15404, 1], [15426, 2], [15452, 0], [15476, 3], [15500, 1], [15524, 3], [15548, 2], [15573, 1], [15596, 2], [15619, 0], [15643, 3], [15668, 2], [15691, 3], [15714, 1], [15739, 0], [15764, 3], [15788, 0], [15811, 2], [15835, 0], [15859, 3], [15884, 1], [15908, 3], [15931, 0], [15956, 1], [15978, 2], [16004, 0], [16027, 3], [16052, 2], [16075, 0], [16101, 1], [16123, 0], [16172, 3], [16196, 1], [16220, 2], [16244, 0], [16267, 3], [16291, 1], [16315, 3], [16340, 2], [16363, 1], [16387, 2], [16411, 0], [16435, 3], [16459, 0], [16483, 3], [16507, 1], [16532, 0], [16556, 3], [16582, 1], [16603, 2], [16628, 0], [16651, 3], [16676, 1], [16700, 3], [16723, 2], [16747, 1], [16772, 2], [16795, 0], [16820, 3], [16843, 2], [16867, 3], [16891, 1], [16916, 0], [16940, 3], [16966, 1], [16988, 2], [17036, 0], [17059, 3], [17083, 0], [17108, 3], [17131, 2], [17179, 0], [17227, 3], [17227, 0], [17275, 0], [17324, 3], [17324, 0], [17347, 2], [17372, 3], [17398, 1], [17419, 0], [17467, 3], [17492, 1], [17515, 3], [17543, 0], [17564, 3], [17586, 1], [17611, 3], [17636, 2], [17660, 0], [17683, 2], [17709, 0], [17750, 3], [17781, 2], [17803, 3], [17839, 1], [17876, 0], [17901, 3], [17934, 1], [17985, 2], [18041, 0], [18090, 3], [18125, 1], [18160, 3], [18188, 2], [18211, 1], [18235, 2], [18282, 0], [18448, 3], [18475, 0], [18526, 3], [18548, 1], [18584, 0], [18620, 3], [18643, 1], [18668, 2], [18690, 0], [18715, 3], [18740, 1], [18787, 3], [18812, 2], [18836, 1], [18859, 2], [18884, 0], [18918, 3], [18943, 2], [18980, 3], [19004, 1], [19030, 0], [19051, 3], [19075, 1], [19112, 2], [19135, 0], [19172, 3], [19196, 1], [19245, 3], [19267, 2], [19291, 1], [19328, 2], [19363, 0], [19388, 3], [19413, 2], [19436, 3], [19460, 1], [19484, 0], [19520, 3], [19556, 1], [19579, 2], [19603, 0], [19627, 3], [19652, 1], [19676, 3], [19712, 2], [19747, 1], [19772, 2], [19795, 0], [19820, 3], [19844, 2], [19868, 3], [19892, 1], [19915, 0], [19941, 3], [19964, 1], [19987, 2], [20012, 0], [20036, 3], [20059, 1], [20096, 3], [20120, 2], [20156, 1], [20180, 2], [20203, 0], [20228, 3], [20258, 2], [20299, 3], [20324, 1], [20348, 0], [20371, 3], [20420, 1], [20456, 2], [20479, 0], [20516, 3], [20540, 1], [20563, 3], [20586, 2], [20612, 1], [20636, 2], [20659, 0], [20683, 3], [20708, 2], [20731, 3], [20757, 1], [20779, 0], [20804, 3], [20827, 1], [20852, 2], [20875, 0], [20900, 3], [20924, 1], [20950, 3], [20972, 2], [20995, 1], [21019, 2], [21068, 0], [21092, 3], [21115, 2], [21141, 3], [21164, 1], [21188, 0], [21211, 3], [21236, 1], [21260, 2], [21285, 0], [21308, 3], [21356, 1], [21380, 3], [21404, 2], [21428, 1], [21452, 2], [21475, 0], [21499, 3], [21525, 2], [21548, 3], [21571, 1], [21596, 0], [21621, 3], [21644, 1], [21668, 2], [21691, 0], [21716, 3], [21740, 1], [21763, 3], [21787, 2], [21812, 1], [21836, 2], [21860, 0], [21883, 3], [21908, 2], [21932, 3], [21956, 1], [21980, 0], [22031, 3], [22052, 1], [22075, 2], [22099, 0], [22124, 3], [22149, 1], [22172, 3], [22196, 2], [22220, 1], [22244, 2], [22268, 0], [22292, 3], [22316, 2], [22340, 3], [22364, 1], [22388, 0], [22412, 3], [22436, 1], [22459, 2], [22484, 0], [22508, 3], [22555, 1], [22580, 3], [22604, 2], [22628, 1], [22651, 2], [22677, 0], [22700, 3], [22723, 2], [22747, 3], [22773, 1], [22795, 0], [22820, 3], [22844, 0], [22869, 3], [22891, 0], [22916, 3], [22939, 1], [22988, 3], [23012, 2], [23036, 1], [23083, 2], [23108, 0], [23132, 3], [23158, 2], [23179, 3], [23204, 1], [23227, 0], [23251, 3], [23276, 0], [23301, 2], [23323, 0], [23365, 3], [23389, 1], [23419, 3], [23468, 2], [23491, 1], [23516, 2], [23540, 0], [23565, 3], [23590, 2], [23612, 3], [23637, 1], [23659, 0], [23685, 3], [23708, 1], [23732, 2], [23756, 0], [23780, 3], [23803, 1], [23852, 3], [23876, 2], [23899, 1], [23924, 2], [23948, 0], [23972, 3], [23996, 2], [24044, 3], [24068, 1], [24089, 0], [24140, 3], [24164, 1], [24188, 2], [24235, 0], [24283, 3]]]
+const library=[{id:'yorushika-4-v1-',name:'だから僕は音楽を辞めた',artist:'ヨルシカ · Yorushika - Moonlight',duration:246.21,maps:charts}]
+let index=0,current=library[0],stage=0,busy=false
+const stages=['霓虹天台','星海列车','雨夜都市','落日海岸','葡萄庄园'],lib=$('#lib'),list=$('#list'),statusLine=$('#status'),clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0')
+let practice=false,demo=false,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+let gauge=0,fireUntil=-100,burst=-100,impact=-100,lastStrike=[],holds=[],lastFC=-100,stamp=-100,drums=0,prevBass=0,pausedAt=0
+let held=new Set(),playedHolds=0
+const keys='dfjk',clamp=v=>Math.min(1,Math.max(0,v)),decay=(age,span)=>age<0?0:clamp(1-age/span)
+const effects=$('#effects')
+let kickAt=-100,kickSide=1,shaking=false,shakeOn=!reduced
+const shakeButton=$('#shake')
+function resetShake(){
+ kickAt=-100
+ if(shaking){c.style.transform='';shaking=false}
+}
+function setShake(on){
+ shakeOn=on
+ shakeButton.textContent=on?'震动 · 递增':'震动 · 关'
+ if(!on)resetShake()
+}
+shakeButton.onclick=()=>setShake(!shakeOn)
+setShake(shakeOn)
+function shakeFrame(t){
+ if(!shakeOn||state!=='play'||combo<1||kickAt===-100)return
+ const age=t-kickAt
+ if(age<0)return
+ // Smoothly approach the displacement limit even on very long charts.
+ const strength=combo/(combo+36),span=.128+.114*strength
+ if(age>=span){resetShake();return}
+ const envelope=(1-age/span)**1.65
+ const amplitude=(.0012+.015*strength)*Math.min(W,H)*envelope
+ const dx=kickSide*amplitude*Math.cos(age*74)
+ const dy=-.64*amplitude*Math.cos(age*98+.24)
+ // Cover all four edges throughout the kick, leaving the input surface stationary.
+ const zoom=1+2.08*amplitude*Math.max(1/W,.64/H)
+ c.style.transform='translate3d('+(100*dx/W)+'%,'+(100*dy/H)+'%,0) scale('+zoom+')'
+ shaking=true
+}
+
+function toggleFX(){effects.textContent=reduced?'特效 · 柔和':'特效 · 燃动'}
+toggleFX();effects.onclick=()=>{reduced=!reduced;setShake(!reduced);toggleFX()}
+$('#training').onclick=()=>{practice=true;demo=false;begin()}
+$('#watch').onclick=()=>{practice=true;demo=true;begin()}
+function planHolds(arr,limit,expert){
+ let next=[limit+.14,limit+.14,limit+.14,limit+.14],ready=arr.length>5?arr[0].t+.82:0
+ for(let i=arr.length-1;i>=0;i--){
+  let n=arr[i];n.end=n.t;n.room=Math.min(limit-.14,next[n.lane]-.29)
+  next[n.lane]=n.t
+ }
+ for(let i=0,k=0;i<arr.length;i++){
+  let n=arr[i],t=n.t
+  if(t<ready||arr[i-1]?.t===t||arr[i+1]?.t===t)continue
+  let until=Math.min(n.room,t+(expert?[.86,1.16,.72,1.34]:[.76,.94,.68])[k%(expert?4:3)])
+  for(let j=i+1;j<arr.length&&arr[j].t<until+.14;j++){
+   let m=arr[j]
+   if((m.lane>>1)===(n.lane>>1)||arr[j+1]?.t===m.t){until=Math.min(until,m.t-.17);break}
+  }
+  if(until-t<.49)continue
+  n.end=until;ready=t+(expert?2.45:3.7);k++
+ }
+ return arr
+}
+function mapForPlay(){
+ let arr
+ if(practice){
+  duration=12
+  arr=[[0,1,2],[3,2],[5,3],[7,0,2],[10,1],[12,2],[14,3,2],[17,0],[19,1],[20,2],[21,3],[22,1,2]].map(([q,l,h=0])=>({t:q*beat,lane:l,end:(q+h)*beat}))
+ }else{
+  arr=current.maps[+hard].map(([ms,lane])=>({t:ms/100,lane}))
+
+  planHolds(arr,current.duration,hard)
+ }
+ return arr
+}
+function startRound(){
+ resetShake()
+ gauge=0;fireUntil=burst=impact=stamp=lastFC=-100;lastStrike=[];holds=[];held.clear();fingers.clear();playedHolds=0;drums=prevBass=0
+}
+function playHit(l,kind=0){
+ let a=ac.currentTime,f=[392,493.88,587.33,783.99][l]
+ tone(a,160,.085,.095,'sine',53);tone(a,0,.044,.032,'noise')
+ tone(a,f*2,kind===1?.19:.097,.056,'sine',f*1.96)
+ if(kind)tone(a+.027,f*3,.17,.028,'triangle')
+}
+function fanfare(end){
+ let a=ac.currentTime
+ ;(end?[72,76,79,84,88,91,96]:[72,76,79,84]).forEach((p,j)=>tone(a+j*(end?.073:.039),hz(p),end?.43:.23,end?.074:.042,'triangle'))
+}
+function sparks(l,t,tail=false){
+ lastStrike[l]=impact=t
+ if(combo>0&&shakeOn){kickAt=t;kickSide=l<2?-1:1}
+ for(let i=0;i<(reduced?5:tail?29:19);i++){
+  let a=Math.random()*Math.PI,r=38+Math.random()*(tail?195:140)
+  fx.push({l,t,x:r*Math.cos(a),y:-r*Math.sin(a)-20,col:i%3===0?white:colors[l],len:Math.random()*.19+.21})
+ }
+}
+function judge(n,v,t){
+ if(n.done)return
+ n.done=true;holds[n.lane]=null;counts[v]++
+ combo=v===2?0:combo+1;max=Math.max(max,combo)
+ score=Math.round((counts[0]+counts[1]*.6)/notes.length*1e6)
+ feedback={v,t,tail:n.end>n.t}
+ if(v===2){resetShake();gauge=Math.max(0,gauge-2);return}
+ if(n.end>n.t)playedHolds++
+ sparks(n.lane,t,n.end>n.t);playHit(n.lane,n.end>n.t?2:0)
+ if(t>=fireUntil){
+  gauge+=n.end>n.t?2:1
+  if(gauge>=8){gauge=0;burst=t;fireUntil=t+7;fanfare(false)}
+ }
+ if(combo%10===0)stamp=t
+ if(combo===notes.length){lastFC=t;fanfare(true)}
+}
+function release(l){
+ held.delete(l)
+ if(state!=='play'||demo)return
+ let n=holds[l]
+ if(n){let t=ac.currentTime-start;judge(n,t<n.end-.105?2:n.grade,t)}
+}
+function press(n,t){
+ n.grade=Math.abs(n.t-t)<=.075?0:1
+ if(n.end>n.t){n.holding=true;holds[n.lane]=n;sparks(n.lane,t);playHit(n.lane,1)}
+ else judge(n,n.grade,t)
+}
+function hit(l){
+ if(state!=='play'||demo)return
+ held.add(l)
+ let t=ac.currentTime-start;flash[l]=t
+ let old=holds[l]
+ if(old&&t>=old.end)judge(old,old.grade,t)
+ let n=notes.find(n=>!n.done&&!n.holding&&n.lane===l&&Math.abs(n.t-t)<=.155)
+ if(n)press(n,t)
+}
+function updateNotes(t){
+ for(let n of notes){
+  if(n.t>t)break
+  if(n.done)continue
+  if(demo&&!n.holding)press(n,n.t)
+  if(n.holding){
+   if(t>=n.end)judge(n,n.grade,n.end)
+   else if(!demo&&!held.has(n.lane)&&t>(n.resumeBy??-Infinity))judge(n,2,t)
+  }else if(!n.done&&t>n.t+.155)judge(n,2,t)
+ }
+}
+window.onkeyup=e=>release(keys.indexOf(e.key.toLowerCase()))
+let fingers=new Map()
+c.oncontextmenu=e=>e.preventDefault()
+c.onpointerup=c.onpointercancel=e=>{let l=fingers.get(e.pointerId);fingers.delete(e.pointerId);if(![...fingers.values()].includes(l))release(l)}
+
+function pick(i=index){
+ index=(i+library.length)%library.length
+ if(current!==library[index])track=null
+ current=library[index];$('#prev').hidden=$('#next').hidden=library.length<2
+ $('#title').textContent=current.name
+ $('#info').textContent=(index===0?'ヨルシカ · Yorushika - Moonlight':(index+1)+' / '+library.length)+' · '+clock(current.duration)
+ $('#stage').textContent='舞台　'+stages[stage]+''
+ go.textContent='开始演奏'
+ showMode()
+}
+$('#stage').onclick=()=>{stage=(stage+1)%stages.length;pick()}
+$('#prev').onclick=()=>pick(index-1)
+$('#next').onclick=()=>pick(index+1)
+function database(op,item){
+ return new Promise((ok,no)=>{
+ let req=indexedDB.open('NeonPawsSongs',1)
+ req.onupgradeneeded=()=>req.result.createObjectStore('songs',{keyPath:'id'})
+ req.onerror=()=>no(req.error)
+ req.onsuccess=()=>{let db=req.result,tx=db.transaction('songs',op==='getAll'?'readonly':'readwrite'),store=tx.objectStore('songs'),q=op==='getAll'?store.getAll():store[op](item)
+ tx.oncomplete=()=>{db.close();ok(q.result)};tx.onabort=()=>{db.close();no(tx.error)}}
+ })
+}
+function render(){
+ list.replaceChildren()
+ library.forEach((s,i)=>{
+ let row=document.createElement('div'),button=document.createElement('button')
+ row.className='entry'+(s===current?' active':'')
+ let cover=document.createElement('i');cover.style.backgroundColor=colors[i%4];cover.textContent=['♫','♬','♪','♩'][i%4]
+ let meta=document.createElement('span'),sub=document.createElement('small'),len=document.createElement('strong')
+ meta.textContent=s.name
+ let record=0;try{record=+localStorage.getItem(s.id+hard)||0}catch{}
+ sub.textContent=s.artist+' · '+(hard?'挑战':'轻松')+' · '+s.maps[+hard].length+' 音符 · 最高 '+record
+ meta.append(sub);len.textContent=clock(s.duration);button.append(cover,meta,len)
+ button.onclick=()=>{if(!busy){pick(i);lib.hidden=true}}
+ row.append(button)
+ if(s.file){
+ let del=document.createElement('button');del.textContent='移除'
+ del.onclick=async()=>{if(busy)return
+ if(s.saved)try{await database('delete',s.id)}catch{statusLine.textContent='移除失败';return}
+ library.splice(library.indexOf(s),1);pick(Math.max(0,library.indexOf(current)));render()}
+ row.append(del)}
+ list.append(row)
+ })
+}
+song.onclick=$('#browse').onclick=()=>{if(state==='menu'){render();lib.hidden=false}}
+$('#close').onclick=()=>{if(!busy)lib.hidden=true}
+$('#add').onclick=()=>{if(!busy)$('#files').click()}
+$('#restore').onclick=async()=>{
+ if(busy)return
+ busy=true
+ try{
+ let before=library.length
+ for(let s of await database('getAll'))if(!library.some(x=>x.id===s.id))library.push(s)
+ pick();render();statusLine.textContent='已恢复 '+(library.length-before)+' 首本机歌曲'
+ }catch{statusLine.textContent='当前浏览器无法读取保存的曲库'}
+ finally{busy=false}
+}
+function mapAudio(buffer){
+ const data=buffer.getChannelData(0),hop=Math.round(buffer.sampleRate/100),N=Math.floor(data.length/hop),flux=new Float32Array(N)
+ let bass=0,prev=0,old=[0,0,0],mean=0,peaks=[]
+ for(let i=0;i<N;i++){
+ let l=0,m=0,h=0
+ for(let j=i*hop;j<(i+1)*hop;j++){
+ let v=data[j];bass+=.023*(v-bass);l+=bass*bass;m+=(v-bass)**2;h+=(v-prev)**2;prev=v}
+ let bands=[l,m,h],sum=0
+ for(let k=0;k<3;k++){let a=Math.log1p(bands[k]*8);sum+=Math.max(0,a-old[k]);old[k]=a}
+ mean=.975*mean+.025*sum;flux[i]=sum/(.32+mean)}
+ for(let i=1;i<N-24;i++)if(flux[i]>.8&&flux[i]>=flux[i-1]&&flux[i]>flux[i+1])peaks.push(i)
+ peaks.sort((a,b)=>flux[b]-flux[a])
+ const blocked=new Uint8Array(N),keep=[]
+ return [0,1].map(level=>{
+ blocked.fill(0)
+ let gap=level?20:40
+ function mark(i){blocked.fill(1,Math.max(0,i-gap+1),i+gap)}
+ keep.forEach(mark)
+ for(let i of peaks)if(!blocked[i]&&flux[i]>(level?.8:1.35)){keep.push(i);mark(i)}
+ if(!keep.length&&peaks.length)keep.push(peaks[0])
+ if(!keep.length)throw Error('没有检测到节拍')
+ keep.sort((a,b)=>a-b)
+ const result=[],last=[-100,-100,-100,-100]
+ keep.forEach((i,k)=>{
+ let lane=[0,2,1,3,2,0,1,3,1,2,0,3][k%12]
+ while(i-last[lane]<37)lane=(lane+1)%4
+ let hold=0
+ result.push([i,lane,hold]);last[lane]=i+hold
+ if(level&&flux[i]>3.6&&k%6===2&&i-last[3-lane]>42){result.push([i,3-lane]);last[3-lane]=i}
+ })
+ return result
+ })
+}
+async function importFiles(files){
+ if(busy||!files.length)return
+ busy=true;$('#close').disabled=$('#add').disabled=true
+ let added=0,fail=[],unsaved=false,save=$('#save').checked
+ try{
+ initAudio()
+ for(let file of files){
+ statusLine.textContent='分析中　'+file.name
+ try{
+ let id='local-'+file.name+'-'+file.size+'-'+file.lastModified+'-'
+ let item=library.find(s=>s.id===id)
+ if(!item){
+ let buf=await ac.decodeAudioData(await file.arrayBuffer())
+ let name=file.name.replace(/\.[^.]+$/,''),parts=name.split(' - ')
+ item={name:parts.length>1?parts.slice(1).join(' - '):name,artist:parts.length>1?parts[0]:'本地音乐',duration:buf.duration,maps:mapAudio(buf),file,id}
+ library.push(item)
+ }
+ if(save&&!item.saved){item.saved=true;try{await database('put',item)}catch{item.saved=false;unsaved=true}}
+ if(!added)pick(library.indexOf(item));added++
+ }catch{fail.push(file.name)}
+ }
+ render()
+ statusLine.textContent='已选入 '+added+' 首'+(unsaved?' · 浏览器存储不可用，仅本次有效':'')+(fail.length?' · 无法解码或节拍不足 '+fail.join('、'):'')
+ }finally{busy=false;$('#files').value='';$('#close').disabled=$('#add').disabled=false}
+}
+$('#files').onchange=e=>importFiles([...e.target.files])
+function landscape(t,floor,r){
+ let sea=stage===3
+ let sky=g.createLinearGradient(0,0,0,floor)
+ ;(sea?['#513677','#ed7181','#ffcb82']:['#0e123b','#383589','#67dbe6']).forEach((v,i)=>sky.addColorStop(i/2,v))
+ box(0,0,W,floor,sky)
+ for(let j=0;j<100;j++){let x=r()*W,y=r()*floor*.65;star(x,y,Math.sin(t*2+j)>.94?2:0,white)}
+ let x=mobile?W*.76:W*.6,y=floor*.42
+ disc(x,y,35,'#ffeed51c');disc(x,y,29,sea?gold:'#caffff')
+ if(!sea)disc(x+10,y-8,24,'#343580')
+ for(let i=0;i<W;i++){let h=10+7*Math.sin(i*.04)+4*Math.sin(i*.09)+r()*3;box(i,floor*.72-h,1,h+2,sea?'#a45176':'#292464')}
+ box(0,floor*.72,W,floor*.29,sea?'#b64977':'#164484')
+ for(let i=0;i<220;i++){let a=(r()*W+t*6)%W,b=r();box(a,floor*(.72+b*.28),2+r()*10,1,Math.abs(a-x)<9+b*28?white:sea?'#ff9981':'#579ad7')}
+ if(!sea){
+ for(let i=0;i<12;i++){let a=(i*56+t*34)%(W+160)-80,b=floor-37
+ box(a,b,54,28,ink);box(a+2,b+2,50,21,'#66538c');box(a,b+19,54,3,pink)
+ for(let k=0;k<4;k++)box(a+5+k*12,b+5,9,10,gold)
+ box(a+5,b+27,8,4,ink);box(a+41,b+27,8,4,ink)}
+ box(0,floor-6,W,6,ink)
+ }else for(let i=0;i<6;i++){let a=(i*36+t*6)%W,b=49+i%3*9;line(a,b,a+4,b+2,ink);line(a+4,b+2,a+8,b,ink)}
+ box(0,floor,W,H,ink);for(let i=0;i<6;i++)box(0,floor+i*11,W,2,i?'#4d315a':gold)
+}
+function stopTrack(){if(source){source.stop();source.disconnect();source=null}}
+let cachedSong
+async function getSong(){
+ if(!cachedSong)cachedSong=fetch('./moonlight.mp3').then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
+ try{return await cachedSong}finally{cachedSong=null}
+}
+function initAudio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);let b=noise.getChannelData(0);for(let i=0;i<b.length;i++)b[i]=Math.random()*2-1}}
+async function begin(){
+if(!lib.hidden||state==='loading'||state==='play')return
+stopTrack()
+
+initAudio()
+ac.resume();out=ac.createGain();out.gain.value=.66;out.connect(ac.destination)
+if(ac.createAnalyser){meter=ac.createAnalyser();meter.fftSize=256;meter.smoothingTimeConstant=.62;spectrum=new Uint8Array(meter.frequencyBinCount);out.connect(meter)}
+let data=practice||!current.file?trainingAudio:track
+if(!data){
+ state='loading';menu.inert=true;song.disabled=mode.disabled=true;go.textContent='正在载入音乐…'
+ try{
+  if(practice||!current.file)data=trainingAudio=await ac.decodeAudioData(await getSong())
+  else data=track=await ac.decodeAudioData(await current.file.arrayBuffer())
+ }catch(err){state='menu';practice=demo=false;go.textContent='解码失败，点击重试';return}
+ finally{menu.inert=false;song.disabled=mode.disabled=false}
+ go.textContent='开始演奏'
+}
+notes=mapForPlay()
+duration=practice?12:data.duration
+source=ac.createBufferSource();source.buffer=data;source.connect(out)
+start=ac.currentTime+beat*4+.1
+startRound()
+if(practice)source.start(start,1.4,12)
+else source.start(start)
+step=-8;combo=max=score=0;counts=[0,0,0];feedback=null;fx=[];flash=[];state='play';menu.hidden=panel.hidden=true;pause.hidden=false}
+function key(){return current.id+hard}
+function best(){try{return +localStorage.getItem(key())||0}catch{return 0}}
+function showMode(){
+ let arr=mapForPlay()
+ mode.textContent=(hard?'挑战':'轻松')+'　'+arr.length+' 音符 · '+arr.filter(n=>n.end>n.t).length+' 长按　最高 '+String(best()).padStart(7,'0')
+}
+mode.onclick=()=>{hard=!hard;showMode()};pick()
+function dialog(end){
+ resetShake();shakeButton.hidden=end
+panel.classList.toggle('full',end&&counts[2]===0);state=end?'end':'paused';pause.hidden=true;panel.hidden=false
+if(end){
+ stopTrack();let old=out;setTimeout(()=>old.disconnect(),1200)
+ if(!practice)try{localStorage.setItem(key(),Math.max(best(),score))}catch{}
+}else{pausedAt=ac.currentTime-start;ac.suspend()}
+let fc=counts[2]===0,rank=score>=950000?'S':score>=850000?'A':score>=700000?'B':'C'
+$('h1').textContent=end?(fc?'FULL COMBO!':'评级 '+rank):'暂停演奏'
+$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':'点按轨道或按 D F J K<br>长条按到尾端，零失误即可全连<br>单击 +1 能量　长按 +2　集满 8 点爆发'
+resume.textContent=end?(demo?'亲自练习':'再来一局'):'继续演奏'}
+pause.onclick=()=>dialog(false)
+resume.onclick=()=>{if(state==='end'){demo=false;begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false}}
+$('#again').onclick=()=>{stopTrack();out.disconnect();practice=demo=false;state='menu';menu.hidden=false;panel.hidden=true;showMode()}
+$('#go').onclick=begin
+onkeydown=e=>{if(!lib.hidden){if(e.key==='Escape')$('#close').click();return}
+if(state==='menu'&&library.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){pick(index+(e.key==="ArrowLeft"?-1:1));return}if(e.repeat||state==="loading")return;let l='dfjk'.indexOf(e.key.toLowerCase());if(l>=0)hit(l)
+if(e.code==='Space'||e.code==='Escape'){e.preventDefault();if(state==='play')dialog(false);else if(state==='paused'||state==='end')resume.click();else if(e.code==='Space')begin()}}
+window.onblur=()=>{held.clear();if(state==='play')dialog(false)}
+document.onvisibilitychange=()=>{if(document.hidden&&state==='play')dialog(false)}
+const width=()=>mobile?W:176
+c.onpointerdown=e=>{if(state!=="play")return;e.preventDefault();let x=(e.clientX-c.parentElement.getBoundingClientRect().left)/c.clientWidth*W,l=Math.floor((x-W/2)/width()*4+2);if(l>=0&&l<4){c.setPointerCapture(e.pointerId);fingers.set(e.pointerId,l);hit(l)}}
+function draw(){
+let t=(state==='menu'||state==='loading')?performance.now()/1000:ac.currentTime-start
+if(state==='play'&&meter){meter.getByteFrequencyData(spectrum);energy=(spectrum[0]+spectrum[1]+spectrum[2])/765}
+if(state==='play'){
+ drums=Math.max(drums*.86,clamp((energy-prevBass)*6));prevBass=energy
+ music(t);updateNotes(t)
+}
+scene(t)
+if(state==='end'&&counts[2]===0&&!reduced){
+ for(let i=0;i<115;i++){let u=performance.now()/1000,v=(i*137+u*(38+i%29))%H
+  star((i*73+Math.sin(i+u*3)*9)%W,v,i%4===0?3:1,colors[i%4])}
+}
+if(state==='play'){
+let w=width(),d=w/4,x=(W-w)/2,y=H-(mobile?83:42),speed=(y-32)/1.56
+box(x-3,0,w+6,H,ink);box(x,0,w,H,'#493462')
+let power=t<fireUntil?gold:mint
+for(let a of [x-3,x+w+1]){box(a,0,2,H,power);for(let i=0;i<8;i++)box(a,(i*39+t*70)%H,2,10,white)}
+leftPanel(t)
+for(let i=0;i<4;i++){
+let a=x+d*i,col=colors[i],lit=t-flash[i]<.12||t-lastStrike[i]<.14||holds[i]
+box(a+1,0,d-2,H,i%2?'#191637':'#231d45')
+if(t<fireUntil){
+ for(let j=0;j<5;j++){
+  let b=32+((t*130+j*73)%(y-32));box(a+1,b,2,11,col+'99');box(a+d-3,b,2,11,col+'99')
+ }
+}
+if(lit)for(let k=0;k<8;k++)box(a+1,y-12*k-12,d-2,12,col+['88','77','66','55','44','33','22','11'][k])
+for(let k=0;k<7;k++)box(a+d/2-1,32+(k*39+t*60)%(y-32),2,2,col+'32')
+box(a+3,y+8,d-6,mobile?43:26,lit?white:col);box(a+3,y+(mobile?48:31),d-6,3,'#0005');label('DFJK'[i],a+d/2,y+(mobile?35:26),16,ink)
+}
+if(practice||t<0)for(let i=Math.ceil(t/beat);i<t/beat+5;i++)box(x, y-(i*beat-t)*speed,w,1,'#ffffff22')
+box(x,y-5,w,11,'#fff5dd32');box(x,y-1,w,3,white)
+for(let i=0;i<4;i++)star(x+d*(i+.5),y,4,white)
+for(let n of notes){
+ if(n.done)continue
+ let b=n.holding?y:y-(n.t-t)*speed
+ if(b<-8)break
+ let a=x+n.lane*d
+ if(n.end>n.t)trail(n,a,b,y,d,speed,t)
+ jewel(a,b,d,colors[n.lane])
+}
+burstFX(x,y,d,t)
+for(let n of holds)if(n&&n.end-t>.17){
+ let a=x+d*(n.lane+.5)
+ box(a-13,y-27,26,13,ink);label('按住',a,y-17,10,white)
+}
+if(t<fireUntil){
+ for(let side of [x,x+w-3]){
+  box(side,32,3,y-32,gold)
+  for(let j=0;j<9;j++)box(side,32+(t*84+j*37)%(y-32),3,7,white)
+ }
+}
+box(x,0,w,32,t<fireUntil?'#66215d':ink);box(x,31,w*Math.max(0,t/duration),2,mint)
+label(String(score).padStart(7,'0'),x+43,21,15);label(demo?'演示 '+combo:combo+' COMBO',x+w-(mobile?78:54),20,11,gold)
+if(t<0)pop(Math.min(4,Math.ceil(-t/beat)),W/2,H*.43,30,white)
+verdict(t,y)
+if(t>=duration&&notes.every(n=>n.done))dialog(true)
+}
+shakeFrame(t)
+requestAnimationFrame(draw)}
+draw()
+</script></html>
