@@ -197,8 +197,9 @@ main.grip #menu #thumbHint{color:#89fff0;letter-spacing:0}
 #loadMeter{display:block;width:100%;height:10px;accent-color:#72ffea;margin:15px 0}
 #loader button{font-size:inherit;margin:4px;padding:.6em 1em}
 #retryMusic{background:#ffda83}
+#steady{color:#8ef5ee;font-size:clamp(12px,1.7vmin,15px);line-height:1.6;margin:10px 0}
 </style><main><canvas></canvas><canvas id=typeLayer aria-hidden=true></canvas>
-<div hidden id=loader role=dialog aria-label="歌曲载入"><div><span id=loadTip role=status></span><progress id=loadMeter value=0 max=100 aria-label="载入进度"></progress><button hidden id=retryMusic>重试</button><button id=cancelMusic>返回选歌</button></div></div>
+<div hidden id=loader role=dialog aria-label="歌曲载入"><div><span id=loadTip role=status></span><progress id=loadMeter value=0 max=100 aria-label="载入进度"></progress><div id=steady>开场前备好整首音乐和角色，演奏中无需联网</div><button hidden id=retryMusic>重试</button><button id=cancelMusic>返回选歌</button></div></div>
 <section id=menu>
 <div class=bar><button id=prev>上首</button><button id=song><span id=title></span><em id=info></em></button><button id=next>下首</button></div>
 <div class=bar><button id=browse>曲库 / ＋导入</button><button id=stage></button></div>
@@ -1505,18 +1506,24 @@ const tide={
   [[0,0,845,439],[882,0,892,439],[0,440,845,447],[850,445,924,442]]
  ]
 }
-function prepareTide(){
+function prepareTide(signal,onProgress){
  if(tide.loading)return tide.loading
- tide.loading=Promise.all(tide.sources.map(async url=>{
+ let done=0
+ const batch=Promise.all(tide.sources.map(async url=>{
   const image=new Image()
-  const path=await artURL(url)
+  const path=await artURL(url,signal)
   image.src=path
   try{await image.decode()}finally{if(path.startsWith('blob:'))URL.revokeObjectURL(path)}
+  if(signal?.aborted)throw Error('cancelled')
+  onProgress?.(++done)
   return image
  })).then(images=>{
+  if(signal?.aborted)return false
   tide.images=images;tide.rig=rigSwimmer(images);tide.stills=rigStory(images[0]);tide.ready=true;return true
- }).catch(()=>{tide.loading=null;return false})
- return tide.loading
+ }).catch(()=>{if(tide.loading===batch)tide.loading=null;return false})
+ tide.loading=batch
+ signal?.addEventListener('abort',()=>{if(!tide.ready&&tide.loading===batch)tide.loading=null},{once:true})
+ return batch
 }
 function seaKnight(){return activePilot.id==='lamia'&&tide.ready}
 function flightLine(){return Math.round(W*(activePilot.id==='lamia'?(mobile?.317:.294):.257))}
@@ -2082,7 +2089,7 @@ let activePilot=pilotRoster[0]
 const cyclePilot=$('#pilot')
 function selectPilot(pilot){
  activePilot=pilot
- if(pilot.id==='lamia'&&location.protocol==='file:')prepareTide()
+
  menu.setAttribute('aria-label','演奏大厅 · 主角 '+pilot.name)
  cyclePilot.style.setProperty('--accent',pilot.color)
  cyclePilot.textContent='主角　'+pilot.name
@@ -4895,11 +4902,11 @@ function landscape(t,floor,r,H){
  box(0,floor,W,H,ink);for(let i=0;i<6;i++)box(0,floor+i*11,W,2,i?'#4d315a':gold)
 }
 // Original MP3 bytes stay intact in storage. Only the current track is prefetched.
-const plans={"hanser.mp3":{"info":36,"header":1044,"size":10758268,"duration":268.89249433106573,"parts":[[1044,627982,600],[564244,1242382,649],[1178644,1856782,649],[1793044,2471182,649],[2407444,3085582,649],[3021844,3699982,649],[3636244,4314382,649],[4250644,4928782,649],[4865044,5543182,649],[5479444,6157582,649],[6093844,6771982,649],[6708244,7386382,649],[7322644,8000782,649],[7937044,8615182,649],[8551444,9229582,649],[9165844,9843982,649],[9780244,10458382,649],[10394644,10758268,348]]},"moonlight.mp3":{"info":241,"header":831,"size":5910982,"duration":246.22439909297051,"parts":[[831,376994,600],[338751,745634,649],[707391,1114274,649],[1076031,1482914,649],[1444671,1851554,649],[1813311,2220194,649],[2181951,2588834,649],[2550591,2957474,649],[2919231,3326114,649],[3287871,3694754,649],[3656511,4063394,649],[4025151,4432034,649],[4393791,4800674,649],[4762431,5169314,649],[5131071,5537954,649],[5499711,5906594,649],[5868351,5910982,68]]}}
+const plans={"hanser.mp3":{"size":10758268,"prefix":627982},"moonlight.mp3":{"size":5910982,"prefix":376994}}
 const onlineSong=s=>!!plans[s.src]&&/^https?:$/.test(location.protocol)&&!embeddedAudio
 const embeddedAudio=false
 const loader=$('#loader'),loadTip=$('#loadTip'),loadMeter=$('#loadMeter'),retryMusic=$('#retryMusic')
-let preloadTimer,download=null,sessionAudio=null,attempt=0,retryAction=null
+let preloadTimer,download=null,attempt=0,retryAction=null
 const assetStore='neon-paws-media-1'
 async function localAsset(path,body){
  try{
@@ -4910,16 +4917,34 @@ async function localAsset(path,body){
   if(hit)return await hit.arrayBuffer()
  }catch{} // Private mode and full storage must not block playback.
 }
-async function artURL(url){
+async function artURL(url,signal){
  if(embeddedAudio||!url.startsWith('./')||!window.isSecureContext)return url
  const key=url+'?asset=396737a'
  let bytes=await localAsset(key)
  if(!bytes){
-  const response=await fetch(url,{priority:'low'})
-  if(!response.ok)throw Error('art')
-  bytes=await response.arrayBuffer()
-  void localAsset(key,bytes)
+  const ctrl=new AbortController()
+  const cancel=()=>ctrl.abort()
+  if(signal?.aborted)throw Error('cancelled')
+  signal?.addEventListener('abort',cancel,{once:true})
+  let timer
+  const watch=()=>{clearTimeout(timer);timer=setTimeout(cancel,20000)}
+  try{
+   watch()
+   const response=await fetch(url,{signal:ctrl.signal})
+   if(!response.ok)throw Error('art')
+   if(response.body?.getReader){
+    const reader=response.body.getReader(),blocks=[]
+    while(true){
+     const {value,done}=await reader.read()
+     if(done)break
+     blocks.push(value);watch()
+    }
+    bytes=await new Blob(blocks).arrayBuffer()
+   }else bytes=await response.arrayBuffer()
+   await localAsset(key,bytes)
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
  }
+ if(signal?.aborted)throw Error('cancelled')
  return URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
 }
 function setLoad(text,percent=0){
@@ -4927,7 +4952,7 @@ function setLoad(text,percent=0){
  loadMeter.value=percent
 }
 function showLoad(text,onRetry=null){
- loader.hidden=false;retryAction=onRetry;retryMusic.hidden=!onRetry
+ loader.hidden=false;$('#steady').hidden=!!onRetry;retryAction=onRetry;retryMusic.hidden=!onRetry
  setLoad(text)
 }
 function hideLoad(){loader.hidden=true;retryAction=null}
@@ -4935,7 +4960,7 @@ retryMusic.onclick=()=>{const action=retryAction;hideLoad();action?.()}
 function planWarmup(){
  clearTimeout(preloadTimer)
  if(download&&download.song!==current){download.abort();download=null}
- if(!onlineSong(current)||navigator.connection?.saveData)return
+ if(!onlineSong(current)||navigator.connection?.saveData||(index===0?trainingAudio:track))return
  preloadTimer=setTimeout(()=>{
   if(state==='menu'&&onlineSong(current))chooseAudio(current).ensure(false).catch(()=>{})
  },240)
@@ -4943,23 +4968,23 @@ function planWarmup(){
 function chooseAudio(s){
  if(download?.song===s)return download
  download?.abort()
- const plan=plans[s.src],prefix=plan.parts[0][1]
+ const plan=plans[s.src],prefix=plan.prefix
  const key='./'+s.src+'?mp3='+plan.size
  const q={song:s,plan,prefix,count:0,bytes:new Uint8Array(plan.size),busy:null,error:null,
   abort(){q.cancelled=true;q.control?.abort()},
   update(){
    if(download!==q)return
    if(state==='loading'&&!loader.hidden&&!retryAction){
-    const end=q.fullOnly?plan.size:prefix
+    const end=plan.size
     const pct=Math.floor(100*Math.min(1,q.count/end))
-    if(pct<100)setLoad((q.fullOnly?'下载歌曲':'准备开头')+' · '+pct+'%',pct)
+    if(pct<100)setLoad('下载整首歌曲 · '+pct+'%',pct)
    }
-   if(sessionAudio?.job===q)sessionAudio.pump()
+
   },
   ensure(full){
    if(q.cancelled)return Promise.reject(Error('cancelled'))
-   if(q.count===plan.size||(!full&&q.count>=prefix))return Promise.resolve()
    if(q.busy)return q.busy.then(()=>q.ensure(full))
+   if(q.count===plan.size||(!full&&q.count>=prefix))return Promise.resolve()
    q.error=null
    q.busy=q.fill(full).catch(err=>{q.error=err;throw err}).finally(()=>{q.busy=null})
    return q.busy
@@ -5000,87 +5025,21 @@ function chooseAudio(s){
      }
     }else take(new Uint8Array(await res.arrayBuffer()))
     if(at!==end)throw Error('incomplete')
-    if(end===plan.size)void localAsset(key,q.bytes)
-    else void localAsset(key+'-intro',q.bytes.slice(0,prefix))
+    if(end===plan.size)await localAsset(key,q.bytes)
+    else await localAsset(key+'-intro',q.bytes.slice(0,prefix))
    }finally{clearTimeout(timer)}
   }
  }
  download=q
  return q
 }
-// Each excerpt carries the original Info tag with local frame counts.
-// Decode extra frames on either side for the MP3 reservoir and resampler.
-// Schedule only the inner samples against the same Web Audio clock as the chart.
-const pieceTime=588*1152/44100,headroom=49*1152/44100
-async function decodePart(job,i){
- const {bytes,plan}=job,[from,to,frames]=plan.parts[i]
- const packet=new Uint8Array(plan.header+to-from)
- packet.set(bytes.subarray(0,plan.header))
- packet.set(bytes.subarray(from,to),plan.header)
- const tag=new DataView(packet.buffer)
- tag.setUint32(plan.info+8,frames)
- tag.setUint32(plan.info+12,packet.length)
- const result=await ac.decodeAudioData(packet.buffer)
- const span=Math.min(pieceTime,plan.duration-i*pieceTime)
- if(result.duration+.001<span+(i?headroom:0))throw Error('short decoder output')
- return result
+// Prepare the whole track and the chosen pilot before scheduling the count-in.
+let loadingArt=null
+function stopArt(){
+ loadingArt?.abort()
+ loadingArt=null
 }
-function beginStream(job,first,when){
- const bus=out,{plan}=job,nodes=new Set()
- let index=0,coding=false,ready=when,stopped=false,failure=false
- const run={job,buffer:{duration:plan.duration},
-  stop(){
-   stopped=true;clearInterval(run.clock)
-   for(const node of nodes){node.stop();node.disconnect()}
-   nodes.clear()
-   if(sessionAudio===run)sessionAudio=null
-  },
-  disconnect(){},
-  pump(){
-   if(stopped)return
-   if(index>=plan.parts.length){clearInterval(run.clock);if(run.waiting)run.refresh();return}
-   if(!coding&&!failure&&ready-ac.currentTime<23&&job.count>=plan.parts[index][1]){
-    coding=true
-    decodePart(job,index).then(buffer=>{
-     if(!stopped)schedule(buffer)
-    }).catch(()=>{failure=true;job.fullOnly=true}).finally(()=>{coding=false})
-   }
-   if(ready-ac.currentTime<1.2&&state==='play')dialog(false)
-   if(state==='paused')run.refresh()
-  },
-  refresh(){
-   const waiting=ready-ac.currentTime<1.2&&index<plan.parts.length
-   resume.disabled=false
-   if(!waiting){
-    if(run.waiting)resume.textContent='继续演奏'
-   }else if(failure)resume.textContent='兼容模式重开'
-   else if(job.error&&!job.busy)resume.textContent='网络中断 · 重试'
-   else{
-    resume.textContent='缓冲中 · '+Math.floor(job.count/plan.size*100)+'%'
-    resume.disabled=true
-   }
-   run.waiting=waiting
-  },
-  retry(){
-   if(failure){stopTrack();out.disconnect();panel.hidden=true;state='menu';menu.hidden=false;begin()}
-   else if(job.error){job.ensure(true).catch(()=>{});run.refresh()}
-   else run.pump()
-  }
- }
- function schedule(buf){
-  const at=index*pieceTime,span=Math.min(pieceTime,plan.duration-at)
-  const node=ac.createBufferSource()
-  node.buffer=buf;node.connect(bus);nodes.add(node)
-  node.onended=()=>{nodes.delete(node);node.disconnect()}
-  node.start(when+at,index?headroom:0,span)
-  index++;ready=when+at+span
- }
- schedule(first);sessionAudio=run
- run.clock=setInterval(run.pump,180);run.pump()
- return run
-}
-
-function stopTrack(){resume.disabled=false;if(source){source.stop();source.disconnect();source=null}}
+function stopTrack(){if(source){source.stop();source.disconnect();source=null}}
 async function getSong(s=library[0]){
  const response=await fetch('./'+s.src)
  if(!response.ok)throw Error('audio unavailable')
@@ -5097,39 +5056,51 @@ if(ac.createAnalyser){meter=ac.createAnalyser();meter.fftSize=256;meter.smoothin
 const audioSong=demo?library[0]:current
 const firstTrack=audioSong===library[0],live=onlineSong(audioSong)
 const id=++attempt
-let data=firstTrack?trainingAudio:track,chunk=null,job=null
+let data=firstTrack?trainingAudio:track
 const replayDemo=demo,replayDual=manualDual
+const needArt=!demo&&campaign&&activePilot.id==='lamia'&&!tide.ready
 clearTimeout(preloadTimer)
-if(!data){
+if(download&&download.song!==audioSong){download.abort();download=null}
+if(!data||needArt){
  state='loading';fullscreenState();menu.inert=true;song.disabled=mode.disabled=true
- showLoad('准备音乐…')
+ showLoad('正在读取歌曲…')
+ let step='音乐载入中断'
  try{
-  if(live){
-   job=chooseAudio(audioSong);job.update()
-   await job.ensure(false)
+  if(!data){
+   let bytes
+   if(live){
+    const job=chooseAudio(audioSong)
+    job.update()
+    await job.ensure(true)
+    if(id!==attempt)return
+    if(job.count!==job.plan.size)throw Error('incomplete')
+    bytes=job.bytes.buffer;download=null
+   }else bytes=audioSong.src?await getSong(audioSong):await audioSong.file.arrayBuffer()
    if(id!==attempt)return
-   if(!demo||job.fullOnly)job.ensure(true).catch(()=>{})
-   setLoad('解码开头…',100)
-   if(!job.fullOnly){
-    try{chunk=await decodePart(job,0)}catch{job.fullOnly=true}
-   }
-   if(id!==attempt)return
-   if(job.fullOnly){
-    job.update();await job.ensure(true)
-    setLoad('解码整曲…',100);data=await ac.decodeAudioData(job.bytes.slice().buffer)
-   }else data=demo?chunk:{duration:job.plan.duration}
-  }else{
-   setLoad('解码歌曲…',50)
-   const bytes=audioSong.src?await getSong(audioSong):await audioSong.file.arrayBuffer()
+   step='歌曲解码失败'
+   setLoad('解码整曲…',100)
+   // Only keep one decoded track. The compressed audio is still in the browser cache.
+   trainingAudio=track=null
    data=await ac.decodeAudioData(bytes)
    if(id!==attempt)return
    if(firstTrack)trainingAudio=data
    else track=data
+   download=null
+  }
+  if(needArt){
+   step='角色加载失败'
+   const ctrl=loadingArt=new AbortController()
+   const progress=n=>{if(id===attempt)setLoad('准备拉弥亚 · '+n+' / 3',100*n/3)}
+   progress(0)
+   if(!await prepareTide(ctrl.signal,progress))throw Error('art')
+   if(id!==attempt)return
+   loadingArt=null
   }
  }catch(err){
   if(id!==attempt)return
-  out.disconnect();state='menu';fullscreenState();demo=manualDual=false;trip=null
-  showLoad(live?'音乐载入中断，请重试':'歌曲解码失败，请重试',()=>{demo=replayDemo;manualDual=replayDual;begin()})
+  stopArt();out.disconnect();state='menu';fullscreenState();demo=manualDual=false;trip=null
+  if(step==='歌曲解码失败')download=null
+  showLoad(step+'，请重试',()=>{demo=replayDemo;manualDual=replayDual;begin()})
   return
  }finally{
   if(id===attempt){menu.inert=false;song.disabled=mode.disabled=false}
@@ -5137,28 +5108,19 @@ if(!data){
  if(id!==attempt)return
  hideLoad()
 }
-if(!demo&&activePilot.id==='lamia'){
- const loadArt=()=>{if(id===attempt&&activePilot.id==='lamia'&&campaign&&state!=='menu')prepareTide()}
- if(job&&!job.fullOnly){
-  // Avoid competing with the opening audio. Start early enough for the abduction.
-  job.ensure(true).then(()=>setTimeout(loadArt,500)).catch(()=>{})
-  setTimeout(loadArt,35000)
- }else if(campaign)prepareTide()
-}
 beat=songGrid(audioSong)?.[0]||.48
 notes=mapForPlay()
 duration=demo?12:data.duration
 trip=!demo&&campaign?routeFor(notes,duration,data,current.story,beat,songGrid(current)?.[1]):null
 if(trip){notes=trip.playable;if(activePilot.id==='lamia')makePathForSong(trip)}
-if(!chunk||demo){source=ac.createBufferSource();source.buffer=data;source.connect(out)}
+source=ac.createBufferSource();source.buffer=data;source.connect(out)
 const audioStart=ac.currentTime+beat*4+Math.max(.38,beat+.08);start=audioStart+delay/1000;errors=[]
 startRound()
 if(demo)source.start(audioStart,1.4,12)
-else if(chunk)source=beginStream(job,chunk,audioStart)
 else source.start(audioStart)
 countIn(audioStart);combo=max=score=0;counts=[0,0,0];feedback=null;fx=[];flash=[];state='play';menu.hidden=panel.hidden=true;pause.hidden=false;resize()}
 $('#cancelMusic').onclick=()=>{
- ++attempt
+ ++attempt;stopArt()
  if(state==='loading'){out.disconnect();download?.abort();download=null}
  demo=manualDual=false;trip=null;state='menu';menu.inert=false;panel.hidden=true;menu.hidden=false
  song.disabled=mode.disabled=false;hideLoad();fullscreenState();resize();showMode()
@@ -5192,9 +5154,9 @@ if(trip){
  }
 }
 if(!demo&&errors.length>=6){let e=median(errors);$('p').innerHTML+='<br>命中偏差中位数　'+(e<0?'早 ':'晚 ')+Math.abs(e)+' ms'}
-resume.textContent=end?(demo?'重看演示':'再来一局'):'继续演奏';sessionAudio?.refresh()}
+resume.textContent=end?(demo?'重看演示':'再来一局'):'继续演奏'}
 pause.onclick=()=>dialog(false)
-resume.onclick=()=>{if(sessionAudio?.waiting){sessionAudio.retry();return}if(state==='end'){begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
+resume.onclick=()=>{if(state==='end'){begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
 $('#again').onclick=()=>{stopTrack();out.disconnect();demo=manualDual=false;trip=null;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
 $('#go').onclick=()=>{manualDual=false;begin()}
 dual.onclick=()=>{if(state==='menu'&&lib.hidden){manualDual=true;begin()}}
