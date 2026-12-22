@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>拉弥亚 · 资源测速</title>
+<style>
+*{box-sizing:border-box}body{background:#141128;color:#fff4d8;margin:0;font:16px/1.65 system-ui,sans-serif}
+main{width:min(100%,640px);margin:6vh auto;padding:22px}h1{margin:0;font-size:26px}b{color:#7bf7df;letter-spacing:.08em}
+label{display:block;margin-top:16px}small,p{color:#d1c8ea}select,button{border:2px solid #605887;font:inherit;padding:11px 14px;width:100%;background:#241d3c;color:inherit;outline-color:#76e8d8}
+button{background:#7bf7df;color:#141128;font-weight:700;margin:20px 0 8px;cursor:pointer;box-shadow:0 4px #3f847e;border:0}button:disabled{opacity:.65}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 0;border-bottom:1px solid #605887;text-align:left}td{font-variant-numeric:tabular-nums}#status{color:#ffc4dd;min-height:30px}
+</style><main>
+<b>NEON PAWS　/　网络测试</b>
+<h1>拉弥亚 · 贴图下载速度</h1>
+<p>比较 Supabase 和 GitHub Pages，自动跳过本机缓存。两轮会调换顺序，请保持页面在前台。</p>
+<form id="form">
+<label for="asset">选择要测试的资源</label>
+<select id="asset">
+<option value="art">拉弥亚 · 三张贴图（约 6.53 MB 流量）</option>
+<option value="moonlight.mp3">ヨルシカ · 整首歌（约 23.64 MB 流量）</option>
+<option value="hanser.mp3">hanser · 整首歌（约 43.03 MB 流量）</option>
+</select>
+<button id="run">开始测速</button>
+</form>
+<p role="status" id="status"></p>
+<table><thead><tr><th>下载线路</th><th>第一轮</th><th>第二轮</th></tr></thead>
+<tbody><tr><td>GitHub Pages</td><td id="g0">—</td><td id="g1">—</td></tr>
+<tr><td>Supabase</td><td id="s0">—</td><td id="s1">—</td></tr></tbody></table>
+<p>每轮下载完整资源，三张贴图同时下载。计时结束后校验文件内容。线路表现会随网络和缓存变化。</p><p><a style="color:#7bf7df" href="./?storage=supabase">试玩 Supabase 线路</a>　<a style="color:#ffc4dd" href="./">原版入口</a></p></main>
+<script>
+const songs={
+ 'moonlight.mp3':'49e7f7c28fc79b8e7fc9d5378e207de1e1ac36d21d268f119134485d74acff9c',
+ 'hanser.mp3':'a4aaf5f7dbb1a7524e86c4ab37d0dd12cbc197a13b4cf916c045ae97ba2996a4'}
+let files
+const pictures={
+ 'lamia-fight-v1.webp':'7b8db545eff13ed7d84b2241d89c5cb7a74ba8cd0d7e4b69b05da5d8cc6f00c6',
+ 'lamia-story-v1.webp':'78280b9f7e5e808d454c659b0629cc4ba614023bc871adb31eacb94ca283a95c',
+ 'lamia-swim-v1.webp':'6ab89875e2df1d28e82d747418cf314943c63acd23d4e6057ee2f2ec56432f50'}
+const el=id=>document.getElementById(id)
+async function trial(root){
+ const ctrl=new AbortController(),id=setTimeout(()=>ctrl.abort(),files===pictures?30000:90000)
+ const t=performance.now()
+ try{
+  const data=await Promise.all(Object.keys(files).map(async name=>{
+   const res=await fetch(root+name,{signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error'})
+   if(!res.ok)throw Error('HTTP '+res.status)
+   return [name,await res.arrayBuffer()]
+  }))
+  const elapsed=(performance.now()-t)/1000
+  for(const [name,bytes] of data){
+   const sum=await crypto.subtle.digest('SHA-256',bytes)
+   if([...new Uint8Array(sum)].map(i=>i.toString(16).padStart(2,'0')).join('')!==files[name])throw Error('文件不符')
+  }
+  return elapsed.toFixed(2)+' 秒'
+ }catch(e){return e.name==='AbortError'?'超时':e.name==='TypeError'?'连接失败':e.message}
+ finally{clearTimeout(id);ctrl.abort()}
+}
+el('form').onsubmit=async e=>{
+ e.preventDefault()
+ const item=el('asset').value
+ files=item==='art'?pictures:{[item]:songs[item]}
+ const roots={g:'https://anmuciey.github.io/neon-paws/',s:'https://rryrmjhvtiqqmzmbshtj.supabase.co/storage/v1/object/public/neon-paws/'}
+ const fields=[el('run'),el('asset')]
+ fields.forEach(n=>n.disabled=true)
+ const order=['g0','s0','s1','g1']
+ order.forEach(k=>el(k).textContent='—')
+ for(const key of order){
+  el('status').textContent='正在测试 '+(key[0]==='g'?'GitHub Pages':'Supabase')+' · '+(order.indexOf(key)+1)+' / 4'
+  el(key).textContent='下载中'
+  el(key).textContent=await trial(roots[key[0]])
+ }
+ el('status').textContent=order.every(k=>el(k).textContent.endsWith(' 秒'))?'四次校验均通过。用时越短，下载越快。':'测速完成。部分请求未成功，请参考表格。'
+ fields.forEach(n=>n.disabled=false)
+}
+</script></html>

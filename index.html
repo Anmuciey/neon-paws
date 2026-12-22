@@ -4971,6 +4971,45 @@ async function fetchSheet(url,signal,onBytes){
   return new Blob(blocks,{type:url.endsWith('.webp')?'image/webp':'image/png'})
  }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
 }
+// Test only the fixed public assets. No account keys or player files go to Storage.
+const storageTrial=!embeddedAudio&&typeof Promise.any==='function'&&!!window.crypto?.subtle&&location.hostname==='anmuciey.github.io'&&new URLSearchParams(location.search).get('storage')==='supabase'
+const storageBase=storageTrial?'https://rryrmjhvtiqqmzmbshtj.supabase.co/storage/v1/object/public/neon-paws/':''
+const assetDigests={
+ "hanser.mp3": "a4aaf5f7dbb1a7524e86c4ab37d0dd12cbc197a13b4cf916c045ae97ba2996a4",
+ "lamia-fight-v1.webp": "7b8db545eff13ed7d84b2241d89c5cb7a74ba8cd0d7e4b69b05da5d8cc6f00c6",
+ "lamia-story-v1.webp": "78280b9f7e5e808d454c659b0629cc4ba614023bc871adb31eacb94ca283a95c",
+ "lamia-swim-v1.webp": "6ab89875e2df1d28e82d747418cf314943c63acd23d4e6057ee2f2ec56432f50",
+ "moonlight.mp3": "49e7f7c28fc79b8e7fc9d5378e207de1e1ac36d21d268f119134485d74acff9c"
+}
+async function matchesAsset(file,bytes){
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+ return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('')===assetDigests[file]
+}
+async function sheetFromStorage(pack,signal,progress){
+ if(!storageBase||!crypto.subtle)return null
+ const file=pack.url.slice(2)
+ if(!assetDigests[file])return null
+ const control=new AbortController()
+ const stop=()=>control.abort()
+ if(signal.aborted)throw Error('cancelled')
+ signal.addEventListener('abort',stop,{once:true})
+ let finishTimer,timer=setTimeout(stop,6000)
+ try{
+  const blob=await fetchSheet(storageBase+file,control.signal,(n,total)=>{
+   if(n>0&&timer){clearTimeout(timer);timer=null;finishTimer=setTimeout(stop,9000)}
+   progress(n,total)
+  })
+  if(blob?.size!==pack.size)return null
+  if(!await matchesAsset(file,await blob.arrayBuffer()))return null
+  return blob
+ }catch(err){
+  if(signal.aborted)throw err
+  return null
+ }finally{
+  signal.removeEventListener('abort',stop)
+  clearTimeout(timer);clearTimeout(finishTimer)
+ }
+}
 async function loadSheet(original,i,signal,progress){
  if(embeddedAudio||location.protocol==='file:')return decodeSheet(original)
  const pack=lamiaPacks[i],oldKey=original+'?asset=396737a'
@@ -4983,7 +5022,9 @@ async function loadSheet(original,i,signal,progress){
  }
  for(const url of [pack.url,original]){
   const compact=url===pack.url
-  const blob=await fetchSheet(url,signal,(n,total)=>progress(n/(total||pack.size)))
+  const report=(n,total)=>progress(n/(total||pack.size))
+  const test=compact?await sheetFromStorage(pack,signal,report):null
+  const blob=test||await fetchSheet(url,signal,report)
   if(signal.aborted)throw Error('cancelled')
   if(!blob)continue
   let image
@@ -5054,7 +5095,7 @@ function planWarmup(){
  },700)
 }
 // Only bundled songs on the public site have a second, version-pinned source.
-const mirrorRoot=typeof Promise.any==='function'&&location.hostname==='anmuciey.github.io'?'https://raw.githubusercontent.com/Anmuciey/neon-paws/95f69dd1b27624b6f03edd4c670ea1635ae7c61a/':''
+const mirrorRoot=storageBase?'./':typeof Promise.any==='function'&&location.hostname==='anmuciey.github.io'?'https://raw.githubusercontent.com/Anmuciey/neon-paws/95f69dd1b27624b6f03edd4c670ea1635ae7c61a/':''
 async function receiveSong(url,signal,buffer,from,onData){
  const size=buffer.length
  const headers=from?{Range:'bytes='+from+'-'+(size-1)}:{}
@@ -5076,6 +5117,7 @@ async function receiveSong(url,signal,buffer,from,onData){
   }
  }else take(new Uint8Array(await res.arrayBuffer()))
  if(from!==size)throw Error('incomplete')
+ if(storageBase&&url.startsWith(storageBase)&&!await matchesAsset(url.slice(storageBase.length),buffer))throw Error('audio mismatch')
  return buffer
 }
 async function transferSong(q){
@@ -5109,7 +5151,7 @@ async function transferSong(q){
   },4000)
  }
  watch=watchStall(primary)
- const direct=receiveSong('./'+src,primary.signal,q.bytes,first,n=>{
+ const direct=receiveSong((storageBase||'./')+src,primary.signal,q.bytes,first,n=>{
   watch=watchStall(primary,watch)
   first=Math.max(first,n)
   q.count=Math.max(q.count,first);q.update()
