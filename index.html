@@ -617,8 +617,14 @@ function phoneStats(t,h){
  const k=Math.min(.96,h/235)
  g.translate(10,Math.floor((h-201*k)*.52));g.scale(k,k)
  box(0,0,150,41,'#180f32ed');box(0,0,4,41,hot)
- label(name.length>13?name.slice(0,12)+'…':name,77,17,name.length>10?11:13,white)
- label(clock(Math.max(0,t))+' / '+clock(duration),77,33,12,pink)
+ if(phaseOf(t)===1){
+  label(String(score).padStart(7,'0'),75,17,15,gold)
+  const v=feedback&&t-feedback.t<.38?feedback.v:-1
+  label(v<0?'龙息来袭':['PERFECT','GOOD','MISS'][v],75,33,12,v<0?burn:[gold,mint,pink][v])
+ }else{
+  label(name.length>13?name.slice(0,12)+'…':name,77,17,name.length>10?11:13,white)
+  label(clock(Math.max(0,t))+' / '+clock(duration),77,33,12,pink)
+ }
  box(0,49,150,119,'#1c1233e8')
  box(0,49,150,2,hot);box(0,166,150,2,hot)
  label(!counts[2]?'★ 全连保持 ★':'最高连击 '+max,75,68,12,!counts[2]?gold:white)
@@ -626,7 +632,7 @@ function phoneStats(t,h){
  label('C O M B O',75,120,11,white)
  label(gaugeText(t),75,139,12,hot)
  for(let j=0;j<16;j++)box(12+j*8,146,6,12,j<progress*16?tier===3?prism[j%6]:hot:'#493264')
- for(let i=0;i<27;i++){
+ if(phaseOf(t)!==1)for(let i=0;i<27;i++){
   let h=Math.floor((spectrum?spectrum[Math.floor(i**1.4)]/11:0)+3+pulse*5)
   for(let j=0;j<h;j+=4)box(7+i*5,199-j,4,3,j>18?gold:colors[Math.floor(i/7)])
  }
@@ -813,9 +819,9 @@ function shakeFrame(t){
  if(age>=span){resetShake();return}
  const envelope=(1-age/span)**1.65
  const magnitude=scenePhase===6?.046:finale?[.011,.016,.022,.031,.039][level]*(trip.accent?1.19:1):Math.min(.036,(.0012+.015*strength)*[1,1.12,1.95,2.52][tier])
- const amplitude=magnitude*Math.min(W,H)*envelope
+ const amplitude=magnitude*(reduced?.21:.42)*Math.min(W,H)*envelope
  const dx=kickSide*amplitude*Math.cos(age*74)
- const dy=-.64*amplitude*Math.cos(age*(tier>=2?116:98)+.24)
+ const dy=-.52*amplitude*Math.cos(age*(tier>=2?96:82)+.24)
  // Cover all four edges throughout the kick, leaving the input surface stationary.
  const zoom=1+2.08*amplitude*Math.max(1/W,.64/H)
  magnify=zoom
@@ -1115,8 +1121,27 @@ function routeFor(raw,duration,buffer,stock,preview=false,period=.48){
    n.magma=true;heavy=n.t
   }
  }
+ // Notes travel from the animated jaw to the entry line, then take the
+ // same 1.56 s as the other notes. The timing window never moves.
+ const scorch=Math.min(.39,(take-show)*.16),blast=Math.min(.67,(take-show)*.26)
+ const salvos=[],roars=[{at:show+scorch,weight:3}]
+ if(take-show>3.1)roars.push({at:take-1.42,weight:3})
+ let nextPuff=-1
+ for(const n of active){
+  const gate=n.t-1.56,flight=n.magma?.365:.305,launch=gate-flight
+  if(launch<show+scorch+blast+.05)continue
+  const length=n.end-n.t
+  Object.assign(n,{gate,flight,launch,stop:launch+Math.max(.235,length),close:gate+length})
+  salvos.push(n)
+ }
+ salvos.sort((a,b)=>a.launch-b.launch)
+ for(const n of salvos)if(n.launch>=nextPuff){
+  roars.push({at:n.launch,weight:n.magma||n.split||n.end>n.t?2:1})
+  nextPuff=n.launch+.14
+ }
+ roars.sort((a,b)=>a.at-b.at)
  const sequence=[warn,show,...[2,5,7,9,12,14].map(i=>take+(road-take)*i/16),road]
- return {warn,hits:[],sequence,nextCue:0,recoil:-100,show,take,firstRun,road,fight,rage,finish,curtain,trackStart,playable,cues,armour,damage:0,
+ return {warn,shells:playable.filter(n=>n.boss),scorch,blast,salvos,roars,nextRoar:0,beast:null,hits:[],sequence,nextCue:0,recoil:-100,show,take,firstRun,road,fight,rage,finish,curtain,trackStart,playable,cues,armour,damage:0,
   charge,finals,smacks:[],unlock:-100,location:-1,bang:-1,reward:0,shield:0,crack:-100,slaps:0,heavy:0,slug:-100,events:[],streak:[],great:0,chapter:0,lastStrike:-100,grade:0,swipe:1,beatIndex:-1}
 }
 
@@ -1178,7 +1203,7 @@ function wing(x,y,f,other){
 const faceTile=document.createElement('canvas')
 faceTile.width=144;faceTile.height=120
 const faceInk=faceTile.getContext('2d')
-function wyrmHead(x,y,s,t,jaw=0,hit=0,bruised=0,armor=1){
+function wyrmHead(x,y,s,t,jaw=0,hit=0,bruised=0,armor=1,heat=0){
  const sceneInk=g
  g=faceInk
  g.clearRect(0,0,144,120)
@@ -1234,6 +1259,28 @@ function wyrmHead(x,y,s,t,jaw=0,hit=0,bruised=0,armor=1){
   if(armor<.67){line(-12,-29,-17,-24,dark);line(-17,-24,-13,-21,dark)}
   if(armor<.34)line(-29,-23,-14,-22,dark)
  }
+ if(heat>.1){
+  // Catchlight and hot fissures between the cheek scales.
+  poly('#fa4635',-30,-14,-18,-10,10,-20,-6,-4,-14,0,-21,-3)
+  poly('#ffcd44',-26,-11,-17,-8,4,-15,-7,-5,-14,-2,-20,-4)
+  poly(white,-22,-9,-15,-7,-5,-11,-11,-6,-16,-5)
+  poly('#210a28',-17,-10,-13,-8,-14,-2,-16,-4)
+  box(-14,-8,2,2,white)
+  for(let i=0;i<3;i++){
+   const x=10+i*9
+   poly('#331335',x,-6,x+12,-12,x+8,1,x+15,0,x+3,10,x+5,1,x,4)
+   poly(heat>.68?'#ff9a3a':'#bf4764',x+2,-4,x+9,-9,x+6,-1,x+10,0,x+5,5,x+7,0,x+3,1)
+  }
+  for(let j=0;j<2;j++){
+   const a=12+j*18
+   poly('#ffe895',a,-28,a+20,-38,a+13,-32,a+20,-29,a+8,-29,a+4,-23)
+  }
+  if(heat>.66){
+   const h=16+Math.round(7*jaw)
+   poly('#ff7822',-43,h,-30,h-6,-16,h-1,-5,h-3,-19,h+4,-39,h+4)
+   poly('#ffeb78',-42,h-1,-18,h,-31,h+3,-43,h+2)
+  }
+ }
  if(bruised>.06){
   disc(12,6,10,'#c9235a');disc(12,5,8,'#f14e5d')
   for(let i=0;i<5;i++)bone(4+3*i,7,8+3*i,2,1,i%2?'#ffaf96':pink)
@@ -1246,7 +1293,7 @@ function wyrmHead(x,y,s,t,jaw=0,hit=0,bruised=0,armor=1){
  g.drawImage(faceTile,-59,-62)
  g.restore()
 }
-function dragon(x,y,s,t,jaw,hit=0,armor=1,withCat=false,noArm=false){
+function dragon(x,y,s,t,jaw,hit=0,armor=1,withCat=false,noArm=false,pitch=0,heat=0){
  place(x,y,s)
  let f=Math.sin(t*5)
  wing(49,1,-f,true)
@@ -1274,17 +1321,122 @@ function dragon(x,y,s,t,jaw,hit=0,armor=1,withCat=false,noArm=false){
   poly(gold,a+2,claw-4,a+8,claw-4,a+5,claw+7,a+2,claw+10)
  }
  }
- wyrmHead(0,0,1,t,jaw,hit,0,armor)
+ g.rotate(pitch)
+ wyrmHead(0,0,1,t,jaw,hit,0,armor,heat)
  g.restore()
 }
+// The same articulated avatar appears in the hand-off, chase, charge and rescue.
 function glove(x,y,s,c=mint,flip=1){
  place(x,y,s,flip)
- box(-8,-7,15,15,dark);box(-6,-10,11,4,dark);box(-6,-7,12,13,c)
- for(let j=0;j<3;j++){box(-5+4*j,-8,3,5,white);box(-5+4*j,-8,3,2,c)}
- box(-9,-3,5,7,dark);box(-8,-2,4,5,c)
- box(-5,3,10,3,'#413058');box(-4,6,9,2,dark)
- box(-3,-2,6,3,'#fa6f88');box(-2,-3,4,2,'#fa6f88')
+ poly(dark,-10,-4,-6,-10,5,-10,9,-6,9,3,5,8,-6,8,-10,3)
+ box(-7,-5,14,10,'#3b3066');box(-6,3,12,3,'#7e58ac')
+ box(-9,-4,4,7,'#866bc1');box(-8,-4,3,4,c)
+ for(let j=0;j<3;j++){
+  const b=-8+(j===2?1:0)
+  box(-6+4*j,b,3,5,c);box(-6+4*j,b,3,2,white)
+ }
+ box(-4,-3,9,7,'#221d46');box(5,-4,2,6,c)
+ box(-2,0,5,3,c);box(-1,-1,3,2,c)
+ for(let a=-3;a<=3;a+=3)box(a,-3,1,2,white)
+ box(-5,5,10,1,c);box(-7,3,2,2,gold)
  g.restore()
+}
+function jetBoot(x,y,c,near){
+ place(x,y)
+ poly(dark,-7,-6,2,-6,6,-2,10,0,9,5,-7,5)
+ box(-5,-4,7,7,near?'#b85e91':'#614780');box(-5,-4,5,3,near?pink:lilac)
+ box(-5,0,12,3,'#7869a2')
+ poly(near?white:lilac,-1,-4,3,-2,7,0,7,2,0,2)
+ box(-6,3,15,1,c);box(-7,-2,3,3,dark);box(-7,-1,3,1,c);box(-3,-2,3,2,gold)
+ g.restore()
+}
+function ribbon(t,b,mode,still){
+ const span=still?38:48
+ for(let j=0;j<2;j++){
+  const n=j?9:11,flow=[]
+  for(let i=0;i<=n;i++){
+   const u=i/n,r=mode===3?.98:1
+   const x=-5-span*u*(j?.84:r)
+   const y=-35+u*(j?5:-6)+u*(4+2*j)*Math.sin(t*(still?6:13)-u*6+j)-u*3
+   flow.push([Math.round(x),Math.round(y)])
+  }
+  for(let layer=0;layer<3;layer++)for(let i=n;i>0;i--){
+   const [x,y]=flow[i],[X,Y]=flow[i-1],h=i===n?1:3
+   if(layer===0)poly(dark,x-2,y-h-1,x-2,y+h+1,X+1,Y+4,X+1,Y-4)
+   if(layer===1)poly(j?'#e03866':'#a52f62',x-1,y-h,x-1,y+h,X+1,Y+3,X+1,Y-3)
+   if(layer===2){
+    poly(j?'#ff808a':'#f55079',x,y-h,x,y-h+2,X+1,Y-1,X+1,Y-3)
+    if(i===n-2)poly(j?white:gold,x+2,y-2,x,y+2,x+2,y+2,x+4,y-2)
+   }
+  }
+ }
+}
+function pilotHead(t,c,pose,ouch,act,pulse){
+ // Shoulder-length ice hair with independently swinging ends.
+ const blink=mod(t,3.83)<.075,wear=!pose||pose.band
+ const wave=Math.round(Math.cos(t*(pose?6:15))*1.7),dash=!pose&&act!=='win'
+ const skin='#ffddb5',light='#fff0d1',rose='#ef928d'
+ poly(dark,-18,-1,-15,-10,-5,-17,8,-16,16,-9,17,-2,14,2,16,5,11,12,-9,13,-20,10,-17,6,-25,6+wave)
+ poly('#7c69b8',-16,-1,-12,-10,-4,-15,9,-13,13,-7,9,10,-11,11,-18,9,-14,4,-21,5+wave)
+ for(let j=0;j<3;j++){
+  const y=1+j*4,e=-19-(dash?9-j*2:3)+wave
+  poly(dark,-6,y-6,e,y-2+wave,e+6,y+4,-10,y+5)
+  poly(j?'#9a91de':'#c0c5fe',-9,y-4,e+4,y-1+wave,e+8,y+2,-9,y+2)
+ }
+ // Side profile with a defined chin, cheek markings and dark upper lash.
+ poly('#c36e8b',-7,-6,10,-10,13,-6,13,1,15,4,12,6,11,10,3,12,-5,9)
+ poly(skin,-4,-4,10,-8,12,-4,12,1,14,4,11,5,10,9,4,10,-2,8)
+ poly(light,0,-4,11,-5,11,0,12,4,9,7,2,6)
+ box(1,5,4,2,rose);box(2,5,1,1,white)
+ const happy=act==='win'
+ if(blink||ouch>.1||happy){
+  box(5,1,6,2,dark);box(happy?6:5,happy?0:3,4,1,dark)
+ }else{
+  box(5,-2,6,7,dark);box(4,-3,7,2,dark)
+  box(6,-1,4,5,'#18647c');box(6,2,4,2,'#30ddde');box(7,0,2,3,ink)
+  box(6,-1,2,2,white);box(9,3,1,1,white)
+  poly(dark,3,-6,11,-4,11,-2,3,-4)
+ }
+ if(happy){box(7,7,4,1,dark);box(6,6,1,1,dark)}
+ else if(pulse>.45&&act!=='run'){box(8,6,4,3,dark);box(9,8,2,1,pink)}
+ else box(8,7,3,1,'#833758')
+ // Multiple locks, blue shadow, and two warm clips.
+ poly('#8990df',-18,0,-13,-10,-4,-15,8,-14,15,-8,17,0,10,-4,4,2,3,-1,-3,8,-6,4,-9,8)
+ poly('#c2d4ff',-17,-2,-12,-10,-5,-15,7,-14,14,-9,16,-2,11,-6,5,-1,4,-5,-3,5,-4,-4,-9,1,-9,-5)
+ poly(ice,-17,-4,-8,-13,0,-15,10,-12,15,-6,10,-8,6,-5,6,-8,-2,-1,-2,-6,-10,-4,-11,-7)
+ poly(white,-12,-9,-5,-14,4,-14,10,-11,1,-12,-7,-8)
+ box(-4,-10,6,2,white);box(6,-11,3,1,white)
+ box(-3,-4,4,1,'#4b4892');box(-2,-5,4,1,pink);box(-2,-2,3,1,'#dd6087')
+ if(wear){
+  poly(dark,-16,-5,-17,-22,-6,-16,4,-16,12,-22,13,-11,8,-13,-5,-12,-11,-7)
+  poly('#6a5196',-14,-11,-15,-19,-7,-15,-8,-12)
+  poly(pink,-13,-12,-14,-17,-9,-14)
+  poly(pink,6,-15,10,-19,11,-14)
+  box(-7,-16,11,2,'#8769ba');box(-5,-16,7,1,c)
+  disc(-11,0,9,dark);disc(-11,0,7,'#b44781');disc(-11,-1,6,pink)
+  disc(-11,0,5,'#4a327a');disc(-11,0,4,'#251944')
+  box(-13,0,5,2,c);box(-12,-1,3,2,c)
+  for(let x of [-14,-11,-8])box(x,-3,1,2,white)
+  box(-16,-5,4,1,white);box(-19,-1,2,4,gold)
+  box(-15,6,7,2,'#854d9d');box(-12,7,3,1,c)
+  if(!pose){line(-5,5,-1,9,dark);box(-1,8,5,2,dark);box(1,8,2,1,c)}
+ }else{
+  poly(ice,-15,-6,-20,-1,-10,-3,-14,2,-3,-1)
+  box(-11,3,3,4,rose);box(-9,6,2,2,gold)
+ }
+ box(-8,10,18,4,'#a6275f');box(-8,10,14,2,'#ff4674');box(1,10,7,1,'#ffb2ad')
+}
+function coat(c){
+ poly(dark,-11,-34,6,-38,11,-29,6,-18,-16,-16,-13,-27)
+ poly('#48437e',-10,-32,5,-35,9,-29,4,-21,-13,-19)
+ poly('#675ba9',-11,-30,0,-34,0,-23,-12,-20)
+ poly(c,3,-35,8,-30,4,-22,1,-22)
+ poly(ice,1,-35,6,-34,4,-29,0,-32)
+ box(-3,-30,2,8,dark);box(-1,-29,1,5,gold)
+ box(-14,-22,18,4,dark);box(-12,-21,5,2,lilac);box(-2,-22,5,3,gold)
+ box(-11,-23,6,5,'#a53874');box(-10,-23,4,2,pink)
+ disc(-7,-29,6,dark);disc(-7,-29,4,'#8375bf')
+ box(-10,-32,6,2,white);box(-10,-28,7,2,c)
 }
 function runner(x,floor,s,t,act='run',age=1,air=false,mode=0,pose=null){
  const v=clamp((age-.04)/.26),pulse=1-smooth(v),running=act==='run'||pulse<.06
@@ -1317,44 +1469,30 @@ function runner(x,floor,s,t,act='run',age=1,air=false,mode=0,pose=null){
    let col=wide?dark:front?'#634792':'#48336c',r=wide?5:3
    bone(-3,-20+b,kx,ky,r,col);bone(kx,ky,ax,ay,r-1,col)
   }
-  box(ax-5,ay-4,14,8,dark);box(ax-3,ay-3,9,5,white);box(ax-4,ay+1,12,2,tint);box(ax-3,ay-3,5,3,'#ec5790')
+  disc(kx,ky,4,dark);disc(kx,ky,3,front?'#7068ac':'#51427b')
+  box(kx-2,ky-1,5,2,front?tint:lilac)
+  jetBoot(ax,ay,tint,front)
  }
  g.translate(0,b)
  const elbow=9+(still?0:stride*7)
  bone(0,-30,elbow,-23,4,dark);glove(elbow+3,-23,.66,tint)
- // Scarf, jacket, belt.
- for(let i=0;i<2;i++){
-  let end=-40+i*10,sy=-35-Math.sin(t*12+i)*6
-  poly(dark,-3,-38,-23,-34-i*5,end-4,sy-3,end+2,sy+5,-22,-26-i*4,-4,-30)
-  poly(i?pink:red,-4,-36,-23,-33-i*5,end,sy-1,end+3,sy+3,-23,-28-i*4,-4,-31)
- }
- poly(dark,-11,-35,5,-38,10,-28,5,-18,-14,-17)
- poly('#334674',-9,-34,5,-35,7,-29,3,-21,-12,-20)
- poly(tint,2,-35,7,-31,4,-22,-1,-21)
- box(-13,-22,18,3,dark);box(0,-22,4,3,gold)
+ ribbon(t,b,mode,still)
+ coat(tint)
  const hx=still?0:4-ouch*7,hy=-46+roll*3
  place(hx,hy)
  if(pose)g.rotate(-pose.look*.32)
- // Silver bob with a swept fringe, cat-ear headset and bright eye.
- poly(dark,-17,5,-14,-11,-4,-16,9,-13,15,-6,14,6,9,12,-9,12,-22,10)
- poly('#b1a4ef',-16,4,-12,-9,-4,-13,7,-12,13,-5,9,8,-8,10,-18,9)
- box(-3,-4,15,13,'#ffc490');box(0,-3,12,10,'#ffe4ba')
- box(11,0,3,4,'#ffe4ba');box(7,-1,3,6,dark);box(7,0,2,1,white);box(8,3,2,2,'#2989ac')
- box(3,5,3,2,'#ff8b97');box(9,7,2,1,dark)
- if(ouch||act==='win'){box(6,-1,5,6,'#ffe4ba');box(6,1,5,2,dark)}
- poly(ice,-18,-1,-9,-12,1,-14,12,-10,16,-3,8,-6,4,0,3,-5,-4,3,-7,-3)
- box(-8,-11,14,2,white)
- if(!pose||pose.band){
- poly(dark,-13,-7,-12,-20,-3,-13,3,-14,9,-20,10,-11,5,-12,-5,-11)
- poly(pink,-10,-10,-11,-17,-5,-12)
- disc(-9,0,8,dark);disc(-9,0,6,'#ef5e97');disc(-9,0,4,'#493065');box(-11,-1,5,2,tint)
- }
- box(-7,10,16,3,red);box(-4,10,9,1,pink)
+ pilotHead(t,tint,pose,ouch,act,pulse)
  g.restore()
  const counter=act==='dodge'?Math.sin(Math.PI*clamp((age-.05)/.23)):0
  const gx=pose?mix(pose.handX,-10,pose.drop):mix(-12-stride*10,32,act==='dodge'?counter:thrust),gy=pose?mix(pose.handY,-23,pose.drop):mix(-23+stride*6,-32-(act==='upper'?12:0),thrust)
  if(act==='cut'&&pulse>.2)bone(gx-5,gy-27*pulse,gx+11,gy+7,2,ice)
- bone(-6,-30,gx,gy,5,dark);bone(-6,-30,gx,gy,3,'#566995')
+ const bend=pose?0:1-thrust
+ const ex=mix(-6,gx,.47)-bend*4,ey=mix(-30,gy,.47)+bend*3
+ for(const r of [5,3]){
+  bone(-6,-30,ex,ey,r,r===5?dark:'#6863a2')
+  bone(ex,ey,gx,gy,r,r===5?dark:'#40558c')
+ }
+ box(ex-2,ey-1,5,2,tint)
  glove(gx,gy,act==='burst'?1.15+thrust*.65:1+thrust*.29,tint)
  if(mode>0&&!reduced)star(gx-2,gy-5,3,white)
  g.restore()
@@ -1436,7 +1574,7 @@ function phaseOf(t){
 }
 function travelTick(t){
  if(!trip)return
- cueRelay(t);dramaSound(t)
+ cueRelay(t);dramaSound(t);dragonAudio(t)
  const now=phaseOf(t)
  padBar.hidden=now>=2||!(grip||manualDual)
  if(now===trip.chapter)return
@@ -1817,16 +1955,16 @@ function routePointer(e,t){
  }
  return true
 }
-function breath(x,y,r,t,turn=false,style=0){
+function breath(x,y,r,t,turn=false,style=0,tail=true){
  place(x,y,r/13)
  if(turn)g.rotate(Math.PI/2)
  const hot=style%2?pink:'#ff933b',core=style%2?'#ffd6fa':'#ffe267'
- for(let i=0;i<5;i++){
+ if(tail)for(let i=0;i<5;i++){
   const k=9+8*Math.sin(t*18+i*5)
   poly(i%2?red:hot,-9,-3+i,5,-22-k,7,6)
  }
  disc(0,0,13,dark);disc(0,0,11,red);disc(0,1,9,hot);disc(0,2,6,core);disc(-1,3,3,white)
- for(let i=0;i<3;i++)box(i*8-9,-12-((t*71+i*5)%18),2,3,core)
+ if(tail)for(let i=0;i<3;i++)box(i*8-9,-12-((t*71+i*5)%18),2,3,core)
  g.restore()
 }
 // The alarm starts while the four lanes are still live.
@@ -1920,6 +2058,215 @@ function embers(t,level,floor){
   for(let i=-1;i<=1;i++)flame(x+i*7,y,.42+level*.37,t,j+i*.4)
  }
 }
+// Project the socket in the animated jaw through the same transform as the sprite.
+function muzzle(x,y,s,pitch,jaw,hit=0){
+ const a=pitch+.092*hit,lip=15+Math.round(15*jaw)*.53
+ const ox=6*hit,oy=-4*Math.abs(hit)
+ return {x:Math.round(x)+s*(ox*Math.cos(pitch)-oy*Math.sin(pitch)-41*Math.cos(a)-lip*Math.sin(a)),
+         y:Math.round(y)+s*(oy*Math.cos(pitch)+ox*Math.sin(pitch)-41*Math.sin(a)+lip*Math.cos(a))}
+}
+function glowAt(x,y,r,intensity){
+ if(r<=0||intensity<=0||reduced)return
+ const light=g.createRadialGradient(x,y,0,x,y,r)
+ light.addColorStop(0,'rgba(255,229,92,'+intensity*.81+')')
+ light.addColorStop(.38,'rgba(255,89,14,'+intensity*.55+')')
+ light.addColorStop(1,'#e2191200')
+ box(x-r,y-r,2*r,2*r,light)
+}
+function jetCurve(out,x1,y1,x2,y2,x,y){
+ return u=>{
+  const v=1-u,a=v*v*v,b=3*v*v*u,c=3*v*u*u,d=u*u*u
+  return [out.x*a+x1*b+x2*c+x*d,out.y*a+y1*b+y2*c+y*d]
+ }
+}
+// The core, flames and loose embers all travel along the same centerline.
+function fireStream(path,lo,hi,r,t,seed,heat=1){
+ if(hi<=lo)return
+ const p=path(lo),end=path(hi)
+ const samples=Math.min(77,Math.ceil(Math.hypot(end[0]-p[0],end[1]-p[1])/3)+8)
+ const points=[]
+ const time=t*(reduced?11:38)+seed
+ for(let i=0;i<=samples;i++){
+  const v=i/samples,u=mix(lo,hi,v),[x,y]=path(u)
+  const wave=Math.sin(36*u-time)+.53*Math.sin(57*u-time*.66)
+  const size=Math.max(2,r*(.42+.60*Math.sqrt(u)+.13*wave)*(.56+.44*heat))
+  const k=Math.sin(v*3.14)
+  points.push([x+k*Math.cos(12*u-time*.4)*r*.16,y+k*wave*r*.15,size,u])
+ }
+ for(let [factor,color] of [[1.19,'#8d1339'],[1,'#ee3524'],[.75,'#ff8d1a'],[.49,'#ffe057'],[.24,'#fffada']]){
+  if(reduced&&(factor>1||factor===.75))continue
+  for(let j=0;j<points.length;j++){
+   const [x,y,w,u]=points[j]
+   const r=Math.max(1,Math.round(w*factor))
+   if(factor<.3&&Math.sin(43*u-time*1.35)<-.44)continue
+   disc(x,y,r,color)
+  }
+ }
+ if(!reduced)for(let i=0;i<13;i++){
+  const v=mod(i*.37+t*(1.93+i%3*.38),1)
+  const [x,y,w]=points[Math.floor(v*samples)]
+  const k=(i%2?-1:1)*(1+(i%4)*.24)
+  box(x+Math.sin(i*41)*w*k,y+w*k,2+i%3,2,i%3?gold:white)
+  if(i%3===0)star(x+4,y+.84*w*k,2,'#ff9c3e')
+ }
+}
+function chargeGlow(m,t,power,size){
+ if(power<=.02)return
+ glowAt(m.x,m.y,34*size,power)
+ const r=Math.max(2,Math.round((6.4+Math.cos(t*34))*size*power))
+ disc(m.x,m.y,r+2,'#ff5f1f');disc(m.x,m.y,r,'#ffda43')
+ disc(m.x,m.y,Math.round(r*.61),white)
+ if(!reduced)for(let j=0;j<10;j++){
+  let k=mod(j*.31-t*2.9,1),a=j*2.4+t
+  let R=(k*17+r)*size
+  star(m.x+R*Math.cos(a),m.y+R*Math.sin(a),1,j%2?gold:white)
+ }
+}
+function siegePose(t,floor,rx){
+ const q=trip,p=clamp((t-q.show)/(q.take-q.show))
+ const inrush=ramp(t,q.show+.025,q.show+.34)
+ const start=q.show+q.scorch,span=q.blast
+ const late=q.take-1.42
+ const volley=q.salvos,clip=q.take-q.show>3.1
+ let heat=0,pop=0,aim=0,wind=0,weight=0
+ for(const n of volley){
+  const dt=t-n.launch,tail=t-n.stop
+  if(dt<-.19)break
+  if(tail>.24)continue
+  const jet=ramp(dt,-.092,.014)*(1-ramp(tail,0,.13))
+  const inhale=ramp(dt,-.18,-.03)*(1-ramp(dt,-.03,.07))
+  const strength=jet+inhale*.35
+  heat=Math.max(heat,jet)
+  pop=Math.max(pop,decay(dt,.22)*(dt>=0?1:0))
+  aim+=strength*(n.lane-1.5);weight+=strength
+  wind=Math.max(wind,inhale)
+ }
+ const target=clip&&t>late-.29?late:start
+ const duration=target===late?1.07:span
+ const time=t-target
+ const sear=ramp(time,-.13,.03)*(1-ramp(time,duration-.16,duration))
+ const tilt=ramp(time,-.29,-.04)*(1-ramp(time,duration-.11,duration+.2))
+ const pull=ramp(time,-.28,-.09)*(1-ramp(time,-.09,.08))
+ heat=Math.max(heat,sear)
+ wind=Math.max(wind,pull)
+ const recoil=decay(t-q.recoil,.19)*.34
+ const idle=.08+.06*Math.cos(t*4)
+ const jaw=clamp(idle+.64*heat+.22*wind+.31*pop+.25*sear)
+ const pitch=mix((mobile?-.29:.39)+(weight?aim/weight:0)*.052+.054*pop-.045*wind,-.81+.14*Math.cos(time*5),tilt)
+ const s=(mobile?Math.min(1.46,floor/125):grip?1.31:1.49)*(.83+.17*p+.10*decay(t-q.show-.36,.48))*inrush
+ const x=rx+(mobile?9:10)-9*p+(1-inrush)*66-tilt*(mobile?18:24)+8*wind-8*pop
+ const y=floor*(mobile?.335:.365)+p*8+Math.sin(t*3.6)*3-31*(1-inrush)-5*wind-tilt*6+heat*2+.8*pop
+ const lip=muzzle(x,y,s,pitch,jaw,recoil)
+ return {x,y,s,jaw,pitch,hit:recoil,lip,wind,heat,p,time,duration,tilt,rx,floor,late:target===late}
+}
+function siegeDragon(t,p){
+ const {x,y,s,jaw,pitch,hit,heat,wind,lip}=p
+ const f=Math.sin(4.3*t)
+ if(s<.01)return
+ place(x,y,s)
+ // The far wing eclipses the skyline, while the near shoulder follows the lunge.
+ g.save();g.translate(48,3);g.rotate(-.55+.17*f);g.scale(.97,1.38);wing(-24,7,f,true);g.restore()
+ for(let k=8;k>=0;k--){
+  let a=17+k*7,b=3+3*k+8*Math.sin(k*.41+t*2),r=23+k*.5
+  disc(a,b,Math.round(r+3),dark);disc(a,b,Math.round(r),'#402965')
+  poly('#7b428a',a-19,b-10,a+1,b-16,a+12,b,a-4,b+8)
+  poly('#bb5270',a-12,b+8,a+16,b+1,a-3,b+18,a-12,b+19)
+  poly(heat>.5?'#ffaf44':'#ed7551',a-11,b+15,a+7,b+9,a-4,b+17)
+ }
+ g.save();g.scale(.86,.88);wing(49,26,-f,false);g.restore()
+ // Horn ridges and the claw gripping the outer edge of the set.
+ for(let k=0;k<3;k++){
+  const a=30+k*14,b=17+k*4+Math.round(f*2)
+  poly(dark,a-5,b,a+15,b-13,a+5,b+11,a-11,b+14)
+  poly('#9885da',a-3,b+2,a+10,b-8,a+4,b+6,a-6,b+10)
+ }
+ const pawY=42+5*f+wind*4
+ bone(47,22,31,pawY,10,dark);bone(47,22,31,pawY,6,violet)
+ for(let j=0;j<3;j++){
+  const a=21+j*9,b=pawY+(j%2)*3
+  poly(dark,a,b-8,a+10,b-5,a+8,b+6,a-5,b+16,a,b+2)
+  poly('#df8173',a+2,b-5,a+8,b-3,a+5,b+6,a-2,b+11,a+3,b)
+  poly(gold,a+5,b-2,a+6,b+4,a,b+10)
+ }
+ g.rotate(pitch)
+ wyrmHead(0,0,1,t,jaw,hit,0,1,.45+.55*heat)
+ g.restore()
+ chargeGlow(lip,t,Math.max(wind*.84,heat),s)
+}
+function deckFlame(t,p){
+ if(!p)return
+ const {lip,floor,rx,time,duration,s,late}=p
+ if(time<0||time>duration+.33)return
+ const u=clamp(time/duration),v=clamp(time/Math.min(.24,duration*.43))
+ const ex=rx-(mobile?62:56)+(late?1:-1)*Math.sin((u-.5)*2.55)*(mobile?17:12)
+ const ey=floor-3
+ const path=jetCurve(lip,lip.x-17,lip.y+24,ex+4,ey-27,ex,ey)
+ fireStream(path,ramp(time,duration-.09,duration+.12),v,15*s,t,2)
+ if(v<1)return
+ const decay=1-ramp(time,duration+.05,duration+.33)
+ if(decay<=0)return
+ g.save();g.globalAlpha=decay
+ glowAt(ex,ey,54,1)
+ for(let j=0;j<7;j++)flame(ex+(j-3)*6,ey+3,.66+.52*Math.cos(t*18+j)*.6,t,j*.9)
+ ring(ex,ey,22+6*Math.sin(t*25),gold,2,.31)
+ fault(ex,ey,clamp(time*3),3)
+ if(!reduced)for(let i=0;i<23;i++){
+  const k=mod(t*(1.54+i%4*.56)+i*.43,1),x=ex+(i%2?-1:1)*k*(10+i%7*6),y=ey-4*Math.sin(k*Math.PI)*(3+i%5*2)+k*10
+  box(x,y,2+i%3,2,i%3?gold:white)
+ }
+ g.restore()
+}
+function entryCurve(lip,a,top,k){
+ if(!mobile)return jetCurve(lip,lip.x-38,lip.y-27,a,top-36,a,top)
+ // Cross under the statistics and clear the DJ before fanning out to either side.
+ const bend={x:mix(184*k,a,.15),y:top-50},tangent=(a-bend.x)*.23
+ const rise=jetCurve(lip,lip.x-38*k,lip.y+30*k,bend.x-tangent,bend.y-22,bend.x,bend.y)
+ const turn=jetCurve(bend,bend.x+tangent,bend.y+22,a,top-32,a,top)
+ return u=>u<.48?rise(u/.48):turn((u-.48)/.52)
+}
+function gateFire(t,x,d,top){
+ const q=trip,p=q.beast
+ if(!p)return
+ const k=mobile?W/360:1,lip={x:p.lip.x*k,y:p.lip.y*k}
+ for(const n of q.salvos){
+  if(t<n.launch)break
+  if(t>Math.max(n.close+.15,n.stop+n.flight)||n.done)continue
+  const a=x+d*(n.lane+.5),r=n.magma?12:n.end>n.t?10:n.split?6:7
+  const path=entryCurve(lip,a,top,k)
+  const front=clamp((t-n.launch)/n.flight),back=clamp((t-n.stop)/n.flight)
+  if(front>back)fireStream(path,back,front,r,t,n.lane)
+  if(t<n.gate){
+   const [cx,cy]=path(front),[bx,by]=path(Math.max(0,front-.02))
+   place(cx,cy,.31+.69*front)
+   const angle=Math.atan2(cy-by,cx-bx)-Math.PI/2
+   g.rotate(Math.atan2(Math.sin(angle),Math.cos(angle))*(1-ramp(front,.88,1)))
+   dragonNote(-d/2,0,d,n,t,true);g.restore()
+  }else{
+   const u=clamp((t-n.close)/.15)
+   if(u<1){
+    glowAt(a,top,25,1-u)
+    box(a-d*.36,top-2,d*.72,3,gold);star(a,top,Math.round(6*(1-u)),white)
+   }
+  }
+ }
+}
+function dragonAudio(t){
+ const q=trip
+ if(!q||state!=='play'||t<q.show-.3||t>q.take)return
+ const time=t+delay/1000
+ while(q.nextRoar<q.roars.length&&q.roars[q.nextRoar].at<=time+.11){
+  const {at,weight}=q.roars[q.nextRoar++]
+  if(at<time-.13)continue
+  const when=Math.max(ac.currentTime+.001,start+at-delay/1000)
+  if(weight===3){
+   tone(when,81,.77,.13,'sawtooth',35);tone(when+.07,122,.67,.13,'triangle',44)
+   tone(when,0,.71,.13,'noise')
+  }else{
+   tone(when,0,weight===2?.34:.16,weight===2?.057:.031,'noise')
+   tone(when,158,.19,weight===2?.065:.036,'triangle',51)
+  }
+ }
+}
 function intrusion(t,h,floor){
  let q=trip,pre=clamp((t-q.warn)/(q.show-q.warn)),live=t>=q.show,panic=t>=q.show-.22
  let a=clamp((t-q.show)/(q.take-q.show)),rx=mobile?263:grip?W-(W-176)/4:W*.844
@@ -1952,15 +2299,8 @@ function intrusion(t,h,floor){
  if(!live||t<q.show+.035){
   sockets(rx-6,floor*.30,1.15,ramp(pre,.61,.85)*(1-ramp(t,q.show,q.show+.035)))
  }else{
-  const pos=beastSeat(t,floor,rx),arrive=ramp(t,q.show+.035,q.show+.39)
-  dragon(pos.x+(1-arrive)*56,pos.y-42*(1-arrive),pos.s*arrive,t,.64+.32*Math.cos(t*6),decay(t-q.recoil,.22)*.88)
-  if(!reduced&&arrive>.75){
-   const x=pos.x-pos.s*44,y=pos.y+pos.s*22
-   for(let i=0;i<13;i++){
-    let k=(i/13+t*2.1)%1
-    star(x-k*44,y+12*k+Math.sin(i*9+t*6)*k*9,1+Math.round(k*2),i%2?burn:gold)
-   }
-  }
+  q.beast=siegePose(t,floor,rx)
+  siegeDragon(t,q.beast)
  }
  if(live&&t-q.show<.64)boom(rx,floor*.36,(t-q.show)/.64,72,gold)
  if(!live){
@@ -1972,14 +2312,16 @@ function intrusion(t,h,floor){
   if(a<.21)pop('!',cx+37,cy-28,16,pink)
  }
  deck(cx,floor-5,t,live?.25:1-pre)
+ if(live){
+  if(t>q.show+q.scorch+Math.min(.24,q.blast*.43)){
+   for(let j=0;j<3;j++)flame(rx-48-j*7,floor+3,.34+.19*a,t,7+j)
+  }
+  deckFlame(t,q.beast)
+ }
  if(live)for(let i=0;i<a*7;i++){
   let x=rx+(i%2?-1:1)*(19+i*6)
   fault(x,floor-1,Math.min(1,(a-i/7)*3),i)
  }
-}
-function beastSeat(t,floor,rx){
- const p=clamp((t-trip.show)/(trip.take-trip.show))
- return {x:rx+6-p*14,y:floor-133+12*p+Math.sin(t*4)*4,s:.53+.45*p}
 }
 function fault(x,y,k,seed){
  let a=x,b=y
@@ -1991,23 +2333,24 @@ function fault(x,y,k,seed){
   a=u;b=v
  }
 }
-function dragonNote(a,b,d,n,t){
+function dragonNote(a,b,d,n,t,flying=false){
  const x=a+d*.5,r=Math.min(d*.28,18),heavy=n.magma,duo=n.split
  if(n.free)star(x,b,r+6,gold)
  if(duo){
   const part=r*.59
-  for(let side of [-1,1])breath(x+side*part,b,part,t+side,false,n.lane)
+  for(let side of [-1,1])breath(x+side*part,b,part,t+side,false,n.lane,!flying)
   box(x-4,b-1,9,2,gold)
  }else if(heavy){
   const k=Math.round(Math.min(21,d*.46))
-  flame(x,b,k*.98/10,t);disc(x,b,k,dark);disc(x,b,k-2,burn);disc(x,b,k-4,'#702549')
+  if(!flying)flame(x,b,k*.98/10,t)
+  disc(x,b,k,dark);disc(x,b,k-2,burn);disc(x,b,k-4,'#702549')
   for(let j=0;j<5;j++){
    const angle=j*1.257+t*1.5
    line(x,b,x+Math.sin(angle)*k*.78,b+Math.cos(angle)*k*.78,gold)
   }
   disc(x,b,Math.floor(k*.39),gold);star(x,b,5,white)
- }else breath(x,b,r,t,false,n.lane)
- for(let i of [-1,1]){box(a+d/2+i*(d*.5-5)-3,b-2,6,4,colors[n.lane]);box(a+d/2+i*(d*.5-5)-2,b-1,4,2,white)}
+ }else breath(x,b,r,t,false,n.lane,!flying)
+ if(!flying)for(let i of [-1,1]){box(a+d/2+i*(d*.5-5)-3,b-2,6,4,colors[n.lane]);box(a+d/2+i*(d*.5-5)-2,b-1,4,2,white)}
 }
 function plume(n,x,b,y,d,speed,t){
  let top=Math.max(0,y-(n.end-t)*speed),a=x+d/2
@@ -2022,9 +2365,9 @@ function plume(n,x,b,y,d,speed,t){
  if(!n.holding&&b-top>40){box(a-14,b-31,28,12,dark);label('长按',a,b-21,10,white)}
 }
 function returns(t,x,y,d,cut){
- const q=trip,w=360,h=mobile?cut*360/W:H,floor=mobile?h*.77:grip?178:h*.77
- const scale=mobile?W/w:1,pos=beastSeat(t,floor,mobile?263:grip?W-(W-176)/4:W*.844)
- const aimX=(pos.x-9)*scale,aimY=(pos.y+5)*scale
+ const q=trip,scale=mobile?W/360:1,pos=q.beast
+ if(!pos)return
+ const aimX=(pos.x-6*pos.s)*scale,aimY=(pos.y-6*pos.s)*scale
  for(const f of q.hits){
   const u=clamp((t-f.t)/.39),a=x+d*(f.l+.5)
   if(f.miss){
@@ -2253,7 +2596,7 @@ function capture(t){
  const cx=mix(sx,W*(mobile?.58:.69),skyLift)
  const cy=mix(sy-38,floor-53,skyLift)
  const bd=clamp((u-.125)*6),caught=ramp(u,.175,.25)
- const tremor=reduced||!shakeOn?0:Math.sin(bd*34)*6*(1-bd)*(bd>0?1:0)
+ const tremor=reduced||!shakeOn?0:Math.sin(bd*34)*2.5*(1-bd)*(bd>0?1:0)
  g.save()
  g.translate(0,tremor)
  skyline(t,floor,0,(u-1)*73)
@@ -2263,14 +2606,15 @@ function capture(t){
  if(u<.99)railCollapse(t,u,floor)
  // A closing crane shot keeps the actual cat and the console on screen.
  const away=ramp(u,.32,.72)
- const dragonScale=mix(.95,1.24,skyLift)-away*.88
+ const reach=ramp(u,0,.145)
+ const dragonScale=mix(q.beast?.s||1.25,1.24,skyLift)-away*.88
  const dx=mix(cx-16+Math.sin(3*u)*18,W*(.74+.04*Math.sin(t*2)),away)
- const dy=mix(cy-90-27*skyLift,Math.max(52,floor*(mobile?.36:.34))-40*Math.sin(away*Math.PI),away)
+ const dy=mix(mix(sy-111,cy-90-27*skyLift,reach),Math.max(52,floor*(mobile?.36:.34))-40*Math.sin(away*Math.PI),away)
  const landX=mix(cx,dx,rise),landY=mix(cy,dy+dragonScale*79,rise)
  const arm=ramp(u,.015,.126)
  const wristX=landX+mix(70,0,arm),wristY=mix(dy+39,landY-26,arm)
  const releaseHead=u>=.372
- dragon(dx,dy,dragonScale,t,.43+.5*Math.sin(Math.PI*u*3),0,1,u>=.76,u<.76)
+ dragon(dx,dy,dragonScale,t,.43+.5*Math.sin(Math.PI*u*3),0,1,u>=.76,u<.76,.34*(1-reach),1-away)
  if(u<.76){
   bone(dx+29*dragonScale,dy+22*dragonScale,wristX,wristY,Math.ceil(16*dragonScale),dark)
   bone(dx+29*dragonScale,dy+22*dragonScale,wristX,wristY,Math.ceil(12*dragonScale),violet)
@@ -2644,7 +2988,7 @@ function scenery(t,z,f,heroX){
     }
     if(age<.82)rupture(b,f-3,age,8,.84)
    }
-   if(age>-.69&&age<.06)flameTarget={x:b,y:f,age}
+   if(age>-.91&&age<.22)flameTarget={x:b,y:f,age}
    const backAge=(heroX-37-x-116)/speed
    if(backAge>0&&backAge<1)rupture(x+116,f,backAge,5,.69)
   }
@@ -2668,13 +3012,55 @@ function scenery(t,z,f,heroX){
  }
  return {lift:reduced?lift*.5:lift,jet,flameTarget,scroll,progress}
 }
-function breathArc(x,y,target,t){
- const k=clamp(1+target.age/.69)
- for(let i=0;i<=25;i++){
-  const u=i/25*k,dx=mix(x,target.x,u),dy=mix(y,target.y,u)-Math.sin(u*Math.PI)*16
-  const v=Math.round(3+u*6+2*Math.sin(i+t*19))
-  disc(dx,dy,v+1,red);disc(dx,dy,Math.max(1,v-1),burn);disc(dx,dy,Math.max(1,v-4),gold)
+// During the chase, line up the two breath attacks with the bridge and the
+// incoming armour notes. Hand off to a constant-speed lane before judgement.
+function skyBreath(t,tx,floor,gap){
+ const span=mobile?1.16:1.37,turn=.31,gate=W*.65
+ const travel=span-turn
+ let heat=0,draw=0,high=0,w=0
+ const strikes=[]
+ if(t>=trip.fight-span-.18)for(let n of trip.shells){
+  const dt=t-n.t+span,hold=n.end-n.t
+  if(dt<-.18)break
+  if(n.done||dt>hold+turn+.22)continue
+  const fire=ramp(dt,-.095,0)*(1-ramp(dt,hold+.152,hold+.26))
+  const pull=ramp(dt,-.16,-.067)*(1-ramp(dt,-.067,.035))
+  heat=Math.max(heat,fire);draw=Math.max(draw,pull)
+  high+=(n.lane?1:0)*(fire+pull);w+=fire+pull
+  if(dt>=0&&dt<hold+turn+.15)strikes.push({n,dt,hold})
  }
+ return {span,turn,gate,travel,speed:(gate-tx)/travel,heat,draw,air:high/Math.max(1,w),strikes}
+}
+function spitShots(t,m,action,floor,gap){
+ const {strikes,turn,gate}=action
+ for(let {n,dt,hold} of strikes){
+  const y=floor-22-(n.lane?gap:0),u=clamp(dt/turn),back=clamp((dt-hold-.148)/turn)
+  const path=jetCurve(m,m.x-6,m.y+(y-m.y)*.53,gate+24,y,gate,y)
+  fireStream(path,back,u,hold?7:5,t,n.lane)
+  if(u<1){
+   const [x,b]=path(u)
+   place(x,b,.43+.57*u)
+   bossShot(n,0,0,t)
+   g.restore()
+  }
+ }
+}
+function bossShot(n,b,y,t){
+ if(n.kind===7){
+  place(b,y,1)
+  for(let j=-1;j<2;j++)poly(j?gold:white,-17,5+j*7,8,-6+j*7,15,-4+j*7)
+  g.restore()
+ }else if(n.kind===8){
+  ring(b,y,14,burn,3);ring(b,y,10,gold,2);star(b,y,6,white)
+ }else breath(b,y,12,t,true,n.lane?1:0)
+}
+function bridgeJet(t,m,target){
+ const k=clamp(1+target.age/.69)
+ const curve=jetCurve(m,m.x-43,m.y+17,target.x+31,target.y-43,target.x,target.y)
+ fireStream(curve,0,k,11,t,7)
+ const [x,y]=curve(k)
+ glowAt(x,y,20,.8)
+ disc(x,y,6,gold);disc(x,y,4,white)
 }
 function engines(x,y,t,jet){
  if(jet<=0)return
@@ -2741,7 +3127,7 @@ function armorField(x,y,s,t,armor,front){
  if(!active){
   const t0=mod(t*1.2,1)
   for(let j=0;j<5;j++)star(x+Math.cos(j*2.4+t)*r*.58,y-27+Math.sin(j*2.4+t)*9,2+j%2,gold)
-  if(!reduced)breath(x-40*s,y+17*s,5+4*t0,t,true,0)
+  if(!reduced)star(x-26*s,y-7*s,Math.round(t0*3),gold)
  }
 }
 
@@ -2762,13 +3148,21 @@ function chase(t){
  }
  let hit=decay(t-q.lastStrike,.23),move=smooth((t-q.fight+.9)/1.25)
  const approach=fight?ramp(t,q.rage-Math.min(.87,(q.rage-q.fight)*.14),q.rage):0
- const dx=W*(.736+Math.sin(t*2)*.04-.19*approach)+hit*6,dy=mix(mobile?floor*.36:floor-121,mobile?floor*.4:floor-100,move)+Math.sin(t*4)*6
+ const cast=skyBreath(t,tx,floor,gap)
+ const closing=ramp(t,q.fight-1.84,q.fight-.9)
+ const dx=W*(.736+.104*closing+Math.sin(t*2)*.029-.27*approach)+hit*5+cast.draw*5,dy=mix(mobile?floor*.36:floor-121,mobile?floor*.4:floor-100,move)+Math.sin(t*4)*6
  const armor=clamp(1-q.damage/Math.max(1,q.armour*.99))
  const flightScale=.39+(zone===3?.32*trackView.progress:0)
- const scaleD=mix(flightScale,mobile?.94:.86,move)+.72*approach
+ const scaleD=mix(flightScale,mobile?1.02:.93,move)+.67*approach
  if(fight)armorField(dx,dy,scaleD,t,armor,false)
- dragon(dx,dy,scaleD,t,trackView.flameTarget?1:.5+.47*Math.sin(6*t),hit,armor,true)
- if(trackView.flameTarget)breathArc(dx-scaleD*41,dy+scaleD*18,trackView.flameTarget,t)
+ const burning=trackView.flameTarget
+ const bridgeHeat=burning?ramp(burning.age,-.91,-.68)*(1-ramp(burning.age,.05,.22)):0
+ const open=burning?.16+.84*bridgeHeat:Math.max(cast.heat*.95+.045,cast.draw*.42,.17+.09*Math.sin(6*t))
+ const pitch=burning?-.27*bridgeHeat:-(mobile?.86:.55)*(.98-.66*cast.air)*closing
+ const lip=muzzle(dx,dy,scaleD,pitch,open,hit)
+ dragon(dx,dy,scaleD,t,open,hit,armor,true,false,pitch,burning?bridgeHeat:cast.heat)
+ if(burning&&burning.age>-.69&&burning.age<.06)bridgeJet(t,lip,burning)
+ if(cast.heat||cast.draw||burning)chargeGlow(lip,t,burning?bridgeHeat:Math.max(cast.heat,cast.draw),scaleD)
  if(fight)armorField(dx,dy,scaleD,t,armor,true)
  if(fight&&hit>.12)boom(dx-10,dy,(1-hit),42,gold)
  const pos=air=>floor-22-(air?gap:0)
@@ -2786,7 +3180,7 @@ function chase(t){
  if(t-q.crack<.52)boom(dx,dy,(t-q.crack)/.52,79,gold)
  let walk=hero&&age<.32?hero.act:'run'
  if(age>.31&&holds.some(Boolean))walk='ready'
- const scale=mobile?1.12:1
+ const scale=mobile?1.17:1.07
  const nextAir=notes.find(n=>n.run&&n.lane===2&&!n.done&&!n.holding&&n.t>t&&n.t-t<.16)
  const windUp=nextAir?smooth(1-(nextAir.t-t)/.16)*.8:0
  const rise=Math.max(0,trackView.lift-(hero?.air?decay(age,.31)*(mobile?62:47):0),windUp*(1-(hero?.air?decay(age,.31):0))*(mobile?72:45))
@@ -2808,30 +3202,25 @@ function chase(t){
  if(trackView.lift>18&&age<.14&&!hero?.air){
   flashArc(x+10,floor-rise*.54,tier?gold:mint,17+rise*.26,.73,.69)
  }
+ spitShots(t,lip,cast,floor,gap)
  // All enemy movement is analytically tied to the song clock, including holds.
  for(let i=notes.length-1;i>=0;i--){
   let n=notes[i]
   if(!n.run||n.done||n.t>t+1.6)continue
-  let y=pos(n.lane),b=n.holding?tx:tx+(n.t-t)*velocity
+  if(n.boss&&n.t-t>cast.travel)continue
+  let y=pos(n.lane),b=n.holding?tx:tx+(n.t-t)*(n.boss?cast.speed:velocity)
   if(b>W+35)continue
   const col=n.free?gold:n.lane?pink:mint
   if(n.end>n.t){
-   const end=tx+(n.end-t)*velocity,w=end-b
+   const end=n.boss?Math.min(cast.gate,tx+(n.end-t)*cast.speed):tx+(n.end-t)*velocity,w=end-b
    box(b,y-8,w,16,dark);box(b,y-6,w,12,col);box(b,y-3,w,6,n.holding?white:violet)
    for(let u=end-13;u>b;u-=12){line(u,y-3,u-3,y,white);line(u-3,y,u,y+3,white)}
    box(end-2,y-9,4,18,white)
    if(n.holding)star(tx,y,11,white)
   }
   if(n.free)ring(b,y,19,gold,2)
-  if(n.boss){
-   if(n.kind===7){
-    place(b,y,1)
-    for(let j=-1;j<2;j++)poly(j?gold:white,-17,5+j*7,8,-6+j*7,15,-4+j*7)
-    g.restore()
-   }else if(n.kind===8){
-    ring(b,y,14,burn,3);ring(b,y,10,gold,2);star(b,y,6,white)
-   }else breath(b,y,12,t,true,n.lane?1:0)
-  }else monster(n.kind,b,y,.91,t)
+  if(n.boss)bossShot(n,b,y,t)
+  else monster(n.kind,b,y,.91,t)
   box(b-7,y+14,15,3,dark);box(b-6,y+15,12,2,col)
  }
  for(const e of events){
@@ -2857,8 +3246,8 @@ function chase(t){
    place(tx+fly*124,y-68*Math.sin(fly*2.65),1-fly*.56);g.globalAlpha=1-fly;g.rotate(fly*9)
    monster(e.kind,0,0,.95,t,true);g.restore()
   }
-  if(e.free&&!reduced&&a<.23)echoPaw(tx+25,y-13-82*smooth(a/.23),1.4,side,white)
-  if(a<.24)flashArc(tx-20,y,e.free?gold:col,e.tail?43:30,e.air?-.66:.18,1-a/.24)
+  if(e.free&&!reduced&&a<.23)echoPaw(tx+31,y-13-70*smooth(a/.23),1.10,side,white)
+  if(a<.24)flashArc(tx-12,y,e.free?gold:col,e.tail?38:26,e.air?-.66:.18,.84*(1-a/.24))
   boom(tx+6,y,u,e.tail||e.free?64:e.perfect?43:25,col)
  }
  if(!reduced){
@@ -3373,7 +3762,8 @@ if(cinema&&!trip)cinema=false
 if(trip&&duelOnly){
  trip.trackStart=Math.max(0,trip.rage-3.5)
  trip.playable=trip.playable.filter(n=>n.t>=trip.trackStart+1.35)
- trip.armour=trip.playable.filter(n=>n.boss).length
+ trip.shells=trip.playable.filter(n=>n.boss)
+ trip.armour=trip.shells.length
  trip.nextCue=trip.sequence.length
 }
 if(trip){
@@ -3498,11 +3888,11 @@ if(state==='play'){
 if(!padBar.hidden)padBar.classList.toggle('hints',t<.5)
 const top=cut+(mobile?38:32)
 let w=width(),d=w/4,x=(W-w)/2,y=H-(mobile?(manualDual?Math.max(104,W*.232):94):42),speed=(y-top)/1.56
-if(mobile){g.save();g.beginPath();g.rect(0,top,W,H-top);g.clip()}
+if(mobile||phaseOf(t)===1){g.save();g.beginPath();g.rect(0,top,W,H-top);g.clip()}
 box(x-3,0,w+6,H,ink);box(x,0,w,H,'#493462')
-let power=hotColor[tier]
+let power=hotColor[tier],raiding=phaseOf(t)===1
 for(let a of [x-3,x+w+1]){box(a,0,2,H,power);for(let i=0;i<8;i++)box(a,(i*39+t*70)%H,2,10,white)}
-if(!mobile)leftPanel(t)
+if(!mobile&&!raiding)leftPanel(t)
 for(let i=0;i<4;i++){
 let a=x+d*i,col=colors[i],lit=t-flash[i]<.12||t-lastStrike[i]<.14||holds[i]
 box(a+1,0,d-2,H,i%2?'#191637':'#231d45')
@@ -3535,9 +3925,10 @@ for(let n of notes){
  if(n.done||n.run)continue
  let b=n.holding?y:y-(n.t-t)*speed
  if(b<top-12)break
+ if(raiding&&n.gate!=null&&t<n.gate)continue
  let a=x+n.lane*d
- if(n.end>n.t)(phaseOf(t)===1?plume:trail)(n,a,b,y,d,speed,t)
- if(phaseOf(t)===1)dragonNote(a,b,d,n,t)
+ if(n.end>n.t)(raiding&&n.launch!=null?plume:trail)(n,a,b,y,d,speed,t)
+ if(raiding&&n.launch!=null)dragonNote(a,b,d,n,t)
  else if(n.free)prize(a,b,d,t,n.lane)
  else if(mobile){g.save();g.translate(0,Math.round(b));g.scale(1,Math.max(1,Math.min(1.5,speed*.011)));jewel(a,0,d,colors[n.lane]);g.restore()}else jewel(a,b,d,colors[n.lane])
 }
@@ -3553,11 +3944,23 @@ if(t<fireUntil){
   for(let j=0;j<9;j++)box(side,32+(t*84+j*37)%(y-32),3,7,white)
  }
 }
-if(mobile){g.restore();phoneStrip(t,cut)}else{
+if(mobile||raiding)g.restore()
+if(raiding){
+ if(mobile){
+  box(0,cut,W,38,'#2c0c23')
+  box(0,cut+35,W*clamp(t/duration),3,gold)
+ }else{
+  leftPanel(t)
+  const sx=grip?(W-176)/4:73
+  label(String(score).padStart(7,'0'),sx,grip?11:17,12,gold)
+  verdict(t,y)
+ }
+ box(x,top-3,w,3,'#7f2142')
+ for(let i=0;i<4;i++)box(x+i*d+3,top-2,d-6,2,colors[i])
+ gateFire(t,x,d,top)
+}else if(mobile){phoneStrip(t,cut)}else{
 box(x,0,w,32,[ink,'#66215d','#531b77','#7c353d'][tier]);box(x,31,w*clamp(t/duration),2,mint)
-if(phaseOf(t)===1&&(t<trip.show+1.45||t>trip.take-2.1)){
- pop(t>trip.take-2.1?'小心龙爪！':'恶龙入侵！',W/2,22,14,gold)
-}else if(tier>=2&&t-burst<1.28){
+if(tier>=2&&t-burst<1.28){
  const msg=tier===3?'奖励 · 任意位置踩拍':'二阶段 · 再连 '+targetChain()+' 次'
  pop(msg,x+w/2,21,12,white)
 }else{
@@ -3566,10 +3969,10 @@ label(String(score).padStart(7,'0'),x+43,21,15);label(demo?'演示 '+combo:combo
 touchStars(t)
 if(phaseOf(t)===1){
  returns(t,x,y,d,cut)
- const y0=mobile?cut+13:15
- if(t<trip.show+1.45||t>trip.take-2.1){
-  const text=t>trip.take-2.1?'小心龙爪！':'恶龙入侵！'
+ if(t<trip.show+1.15||t>trip.take-1.45){
+  const text=t>trip.take-1.45?'小心龙爪！':'恶龙入侵！'
   if(mobile)pop(text,W*.5,cut-13,14,gold)
+  else pop(text,W/2,22,14,gold)
  }
 }
 if((sampleTrip||cinema)&&trip&&t<trip.trackStart)pop(Math.max(1,Math.min(4,Math.ceil((trip.trackStart-t)/beat))),W/2,(top+y)/2,30,white)
