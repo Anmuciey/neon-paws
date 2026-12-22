@@ -162,11 +162,12 @@ main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
 #tune #doneTune{color:#fff;background:#644590}
 #tip{color:#ffe0ac}
 @media(orientation:landscape){#editTime{top:2%;left:49%}#tune{gap:.65em}#tune button{padding:.5em}#tune #tap{padding:.7em}}
-</style><main><canvas></canvas>
+#typeLayer{position:absolute;inset:0;pointer-events:none;image-rendering:auto}
+</style><main><canvas></canvas><canvas id=typeLayer aria-hidden=true></canvas>
 <section id=menu>
 <div class=bar><button id=prev>上首</button><button id=song><span id=title></span><em id=info></em></button><button id=next>下首</button></div>
 <div class=bar><button id=browse>曲库 / ＋导入</button><button id=stage></button></div>
-<button id=mode></button><div id=launch class=bar><button id=go>开始演奏</button><button id=dual aria-label="双手模式，直接开始演奏">双手模式</button></div><div class=bar><button id=training>12 秒练习</button><button id=watch>全连演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
+<button id=mode></button><div id=launch class=bar><button id=go>开始演奏</button><button id=dual aria-label="双手模式，直接开始演奏">双手模式</button></div><div class=bar><button id=training>12 秒练习</button><button id=watch>三段演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
 <section id=lib hidden><header><strong>我的曲库</strong><button id=restore>载入已保存</button><button id=add>＋ 导入歌曲</button><button id=close>返回大厅</button></header>
 <input hidden id=files type=file multiple accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4">
 <div id=list></div><label><input type=checkbox id=save>在此浏览器保存新导入的歌曲（仅本机）</label>
@@ -223,10 +224,30 @@ function resize(){
  mobile=r<=1
  W=c.width=mobile?Math.max(360,Math.round(510*r)):wide?Math.round(270*r):480
  H=c.height=Math.round(W/r)
+ resizeType()
  if(before!==undefined&&before!==mobile&&state==='play'){
   held.clear();fingers.clear();dialog(false)
  }
 }
+const hud=$('#typeLayer'),type=hud.getContext('2d')
+let px=1,py=1,panX=0,panY=0,magnify=1
+function resizeType(){
+ const scale=Math.min(devicePixelRatio||1,3,Math.sqrt(6000000/Math.max(1,c.clientWidth*c.clientHeight)))
+ hud.width=Math.round(c.clientWidth*scale);hud.height=Math.round(c.clientHeight*scale)
+ px=hud.width/W;py=hud.height/H
+ type.textAlign='center'
+}
+function label(s,x,y,size,col=white){
+ const m=g.getTransform()
+ // Follow the backing plate with integer device-pixel positions. Never resample glyphs.
+ const cx=Math.round((m.a*x+m.e)*px*magnify+panX)
+ const cy=Math.round((m.d*y+m.f)*py*magnify+panY)
+ const points=Math.max(1,Math.round(size*m.d*py))
+ type.fillStyle=col
+ type.font='800 '+points+'px "Consolas","SFMono-Regular","Microsoft YaHei","PingFang SC",monospace'
+ type.fillText(s,cx,cy)
+}
+
 onresize=resize
 document.addEventListener('fullscreenchange',resize)
 document.addEventListener('webkitfullscreenchange',resize)
@@ -234,7 +255,6 @@ resize()
 
 function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 function line(x,y,X,Y,col){let n=Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y)));for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,1,1,col)}
-function label(s,x,y,size,col=white){g.fillStyle=col;g.font='bold '+size+'px monospace';g.textAlign='center';g.fillText(s,Math.round(x),Math.round(y))}
 const letters={N:'11001 11001 11101 10101 10111 10011 10011',E:'11111 10000 10000 11110 10000 10000 11111',O:'01110 11011 10001 10001 10001 11011 01110',P:'11110 10011 10001 10011 11110 10000 10000',A:'01110 11011 10001 11111 10001 10001 10001',W:'10001 10001 10001 10101 10101 11111 01010',S:'01111 11000 10000 01110 00001 00011 11110'}
 function logo(x,y,s){for(let [dy,b,col] of [[5,3,ink],[0,3,ink],[3,0,'#b94376'],[0,0,null]])['NEON','PAWS'].forEach((word,j)=>[...word].forEach((ch,i)=>letters[ch].split(' ').forEach((row,k)=>[...row].forEach((v,l)=>{if(+v)box(x+(i*6+l)*s-b+Math.floor((7-k)*.7),y+(j*8+k)*s+dy-b,s+2*b,s+2*b,col||(j?k<4?mint:'#4ed9dd':k<4?white:gold))}))))}
 const cat=[
@@ -329,6 +349,138 @@ function pop(text,x,y,size,col){
 function ray(x,y,X,Y,r,col){
  g.fillStyle=col;g.beginPath();g.moveTo(x-2,y);g.lineTo(X-r,Y);g.lineTo(X+r,Y);g.lineTo(x+2,y);g.closePath();g.fill()
 }
+// Pixel stage layers stay behind the highway and the dashboard.
+function rushSky(t,h,floor){
+ const bonus=tier===3,beatPulse=decay(t-impact,.28)
+ const sky=g.createLinearGradient(0,0,0,h)
+ sky.addColorStop(0,bonus?'#582677ed':'#250958ed')
+ sky.addColorStop(.55,bonus?'#ff5a70b0':'#d420a18c')
+ sky.addColorStop(1,bonus?'#ffa93988':'#247af481')
+ box(0,0,W,h,sky)
+ if(reduced)return
+ const cx=W/2,cy=h*.59,reach=Math.hypot(W*.55,h*.6)
+ const age=t-burst
+ if(age>=0&&age<.85){
+  const u=age/.85
+  g.save();g.globalAlpha=1-u
+  for(let i=0;i<88;i++){
+   const a=i*Math.PI/44,v=(1-(1-u)**3)*reach*(.68+.1*(i%5))
+   const x=cx+Math.cos(a)*v,y=cy+Math.sin(a)*v*.72
+   line(x,y,x+Math.cos(a)*18,y+Math.sin(a)*14,bonus?prism[i%6]:i%2?mint:pink)
+   star(x,y,3,white)
+  }
+  g.restore()
+ }
+ g.save();g.globalCompositeOperation='lighter'
+ for(let j=0;j<(bonus?106:64);j++){
+  const angle=j*2.39996+t*.13,progress=(t*(.45+.11*(j%4))+j*.697)%1
+  const dx=Math.cos(angle),dy=Math.sin(angle)*.8,r=reach*(.13+.87*progress*progress)
+  const len=4+progress*(9+beatPulse*25),color=bonus?prism[j%6]:['#ff48c4','#6344dd','#6defff'][j%3]
+  const x=cx+dx*r,y=cy+dy*r
+  g.globalAlpha=.33+progress*.42
+  line(x,y,x+dx*len,y+dy*len,color)
+  if(j%5===0)star(x,y,2,white)
+ }
+ g.restore()
+ for(const side of [-1,1]){
+  for(let j=0;j<(bonus?4:2);j++){
+   const p=(t*.76+j*.273+side*.17+7)%1
+   const x=cx+side*(W*(.19+j*.056)+13*Math.sin(t+j)),y=floor*(.19+.49*((j*67+side*9+100)%100)/100)
+   const radius=(1-(1-p)**2)*(bonus?59:42)
+   for(let q=0;q<18;q++){
+    let a=q*.349+side*j*.7,dx=Math.cos(a),dy=Math.sin(a)
+    let u=x+dx*radius,v=y+dy*radius+p*p*16
+    if(p<.78){line(u,v,u-dx*(1-p)*8,v-dy*(1-p)*8,bonus?prism[(q+j)%6]:q%2?pink:mint)}
+    if(p<.92)box(u,v,p<.5?2:1,2,white)
+   }
+  }
+ }
+}
+function wings(x,y,t){
+ const bonus=tier===3
+ const lift=reduced?0:Math.sin(t*6)*4+decay(t-impact,.24)*5
+ for(const d of [-1,1]){
+  // Layered, tapered feathers, drawn from the outer edge in.
+  for(let k=4;k>=0;k--){
+   const len=46-k*6
+   for(let j=len;j>=0;j-=2){
+    const u=j/len,b=Math.round((y+47+9*k-(38-6*k+lift)*u*u-(8-k)*u)/2)*2
+    const a=x+d*(30+j),thick=2+Math.round(4*(1-u*u))*2
+    const c=bonus?prism[k]:['#8fffee','#67cfff','#9b8aff','#f890ff','#ff76be'][k]
+    box(a-1,b-2,3,thick+5,ink)
+    box(a-1,b,4,thick,c)
+    box(a-1,b,4,2,white)
+   }
+  }
+ }
+ if(bonus)for(let i=0;i<48;i++){
+  const a=i*Math.PI/24
+  box(x+Math.cos(a)*31,y-16+Math.sin(a)*6,4,2,i%5?gold:white)
+ }
+}
+function hotRails(a,d,top,y,t,i){
+ const bonus=tier===3,glow=g.createLinearGradient(0,top,0,y)
+ glow.addColorStop(0,bonus?'#ff872421':'#f51b9a20');glow.addColorStop(.7,'#3a1d4600')
+ glow.addColorStop(1,bonus?'#fc892559':'#8d47e85a');box(a+1,top,d-2,y-top,glow)
+ if(reduced)return
+ for(let j=0;j<10;j++){
+  const v=(j*.181+t*.62+i*.16)%1
+  const u=a+4+((j*31+i*7)%(d-8)),b=y-v*(y-top)
+  box(u,b,1,j%3?3:8,bonus?'#ffe97c82':'#ed80ff70')
+ }
+}
+function prize(a,b,d,t,lane){
+ const x=a+d/2,k=Math.min(1.36,d/41),h=Math.round((10+(reduced?0:Math.sin(t*8+lane)))*k)
+ const col=colors[lane],w=d-2
+ box(x-w/2-1,b-h+2,w+2,2*h,ink)
+ box(x-w/2+2,b-h-2,w-4,2*h+6,ink)
+ box(x-w/2,b-h+2,w,2*h-3,'#ff9338')
+ box(x-w/2+2,b-h,w-4,h*2,gold)
+ box(x-w/2+3,b-h+2,w-6,h*2-5,'#8a3f79')
+ box(x-w/2+4,b-h+3,w-8,h*2-8,col)
+ box(x-w/2+4,b-h+2,w-8,2,white)
+ for(let j=-h-3;j<=h+3;j++){
+  let r=h+3-Math.abs(j)
+  box(x-r,b+j,2*r+1,1,ink)
+  if(r>1)box(x-r+2,b+j,2*r-3,1,j<1?white:gold)
+  if(r>5)box(x-r+5,b+j,2*r-9,1,'#f86649')
+ }
+ star(x,b,Math.round(h*.4),white)
+ if(!reduced)for(let j of [-1,1])star(x+j*(w*.5-4),b+j*(h+2),2,gold)
+}
+function shockwaves(x,d,y,t){
+ explosions=explosions.filter(f=>t-f.t<.49)
+ tapsFX=tapsFX.filter(f=>t-f.t<.31)
+ if(reduced)return
+ for(const f of explosions){
+  const u=clamp((t-f.t)/.49),a=x+(f.l+.5)*d,r=9+(1-(1-u)**3)*(f.prize?59:34)
+  g.save();g.globalAlpha=(1-u)**1.4
+  for(let j=0;j<48;j++){
+   const ang=j*Math.PI/24,dx=Math.cos(ang),dy=Math.sin(ang),c=f.prize?prism[j%6]:j%2?mint:pink
+   const size=2+3*(1-u)
+   box(a+dx*r,y+dy*r*.72,size,size,c)
+   if(j%3===0)line(a+dx*r*.6,y+dy*r*.45,a+dx*r,y+dy*r*.76,white)
+   if(f.prize&&j%2===0)star(a+dx*r*1.36,y+dy*r,2,c)
+  }
+  if(f.prize&&u<.35){
+   for(let i=0;i<9;i++){
+    let w=Math.sin(i*3.4+u*4),rad=(1-u*2.3)*(i%2?14:10)
+    disc(a+w*r*.56,y+Math.cos(i*2.9)*r*.43,Math.round(rad),i%2?gold:white)
+   }
+  }
+  g.restore()
+ }
+}
+function touchStars(t){
+ for(let f of tapsFX){
+  let r=clamp((t-f.t)/.31)
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6
+   star(f.u*W+Math.cos(a)*r*29,f.v*H+Math.sin(a)*r*29,r<.6?2:1,prism[i%6])
+  }
+ }
+}
+
 function concert(t,floor,H){
  let fire=t<fireUntil,punch=decay(t-impact,.22),surge=decay(t-burst,.8),amp=Math.max(drums,punch)
  if(reduced)return
@@ -395,7 +547,7 @@ function mascot(x,y,s,t,pulse){
 function trail(n,a,b,y,d,speed,t){
  let top=Math.max(0,y-(n.end-t)*speed),col=colors[n.lane],cx=a+d/2,h=b-top
  if(h<=0)return
- let w=n.holding?d-10:d-16
+ let w=n.free?d-6:n.holding?d-10:d-16
  box(cx-w/2-2,top,w+4,h,ink);box(cx-w/2,top,w,h,col)
  box(cx-w/2+3,top,w-6,h,n.holding?'#ffffff55':'#24184fb2')
  for(let i=0;i<h-7;i+=17){
@@ -403,7 +555,7 @@ function trail(n,a,b,y,d,speed,t){
   for(let k=0;k<4;k++)box(cx-7+k,yy+k,14-k*2,1,n.holding?white:col)
  }
  box(cx-w/2-1,top-3,w+2,5,white);box(cx-w/2+2,top-2,w-4,2,col)
- if(h>24&&!n.holding){box(cx-13,b-24,26,13,ink);label('长按',cx,b-14,10,white)}
+ if(h>24&&!n.holding&&!n.free){box(cx-13,b-24,26,13,ink);label('长按',cx,b-14,10,white)}
 }
 function burstFX(x,y,d,t){
  for(let i=0;i<4;i++){
@@ -438,7 +590,7 @@ function burstFX(x,y,d,t){
  }
 }
 function phoneStats(t,h){
- const fire=t<fireUntil,progress=fire?clamp((fireUntil-t)/7):gauge/8,hot=fire?gold:mint,pulse=decay(t-impact,.2)
+ const fire=t<fireUntil,progress=remaining(t),hot=hotColor[tier],pulse=decay(t-impact,.2)
  const name=practice?(demo?'全连演示':'长按练习'):current.name
  g.save()
  const k=Math.min(1,h/223)
@@ -451,16 +603,16 @@ function phoneStats(t,h){
  label(!counts[2]?'★ 全连保持 ★':'最高连击 '+max,75,68,12,!counts[2]?gold:white)
  pop(combo,75,105,36+Math.round(pulse*6),hot)
  label('C O M B O',75,120,11,white)
- label(fire?'★ FEVER ★':'能量  '+gauge+' / 8',75,139,fire?16:12,hot)
- for(let j=0;j<16;j++)box(12+j*8,146,6,12,j<progress*16?fire?(j%2?pink:gold):mint:'#493264')
+ label(gaugeText(t),75,139,12,hot)
+ for(let j=0;j<16;j++)box(12+j*8,146,6,12,j<progress*16?tier===3?prism[j%6]:hot:'#493264')
  for(let i=0;i<27;i++){
   let h=Math.floor((spectrum?spectrum[Math.floor(i**1.4)]/11:0)+3+pulse*5)
   for(let j=0;j<h;j+=4)box(7+i*5,199-j,4,3,j>18?gold:colors[Math.floor(i/7)])
  }
  g.restore()
- const title=fire?'FEVER!':demo?'AUTO PLAY':t-stamp<.65&&combo>0?'× '+combo:''
- if(title)pop(title,241,Math.max(22,h*.15),fire?20+Math.round(pulse*3):15,fire?gold:mint)
- if(t-lastFC<2)pop('FULL COMBO',245,53,16,gold)
+ const title=fire?stageName[tier]:demo?'AUTO PLAY':t-stamp<.65&&combo>0?'× '+combo:''
+ if(title)pop(title,236,Math.max(24,h*.14),fire?(tier===2?16:19)+Math.round(pulse*2):14,hot)
+ if(t-lastFC<2)pop('FULL COMBO',237,54,14,gold)
 }
 function phoneStrip(t,top){
  const fire=t<fireUntil,n=holds.find(Boolean),pulse=decay(t-impact,.18)
@@ -468,9 +620,10 @@ function phoneStrip(t,top){
  label(String(score).padStart(7,'0'),55,top+25,18,white)
  label(demo?'演示 '+combo:combo+' COMBO',W-55,top+25,15,gold)
  let message='',col=white
- if(n){message='按住 '+keys[n.lane].toUpperCase();col=colors[n.lane]}
+ if(tier===3&&t-burst<1.28){message='全屏点按';col=gold}
+ else if(n&&!n.free){message='按住 '+keys[n.lane].toUpperCase();col=colors[n.lane]}
  else if(feedback&&t-feedback.t<.43){message=feedback.v===2&&feedback.tail?'长按中断':['PERFECT','GOOD','MISS'][feedback.v];col=[gold,mint,pink][feedback.v]}
- else{message=fire?'FEVER':practice?'长条按到底':hard?'挑战':'轻松';col=fire?gold:mint}
+ else{message=fire?stageName[tier]:practice?'长条按到底':hard?'挑战':'轻松';col=fire?gold:mint}
  pop(message,W/2,top+25,16+Math.round(pulse*3),col)
  box(0,top+35,W,3,'#402458');box(0,top+35,W*clamp(t/duration),3,fire?gold:mint)
 }
@@ -484,21 +637,21 @@ function phonePad(a,d,y,i,t,lit){
 }
 
 function leftPanel(t){
- const fire=t<fireUntil,pc=fire?(fireUntil-t)/7:gauge/8,hot=fire?gold:mint,pulse=decay(t-impact,.2)
+ const fire=t<fireUntil,pc=remaining(t),hot=hotColor[tier],pulse=decay(t-impact,.2)
  const intact=!counts[2],name=practice?(demo?'全连演示':'长按练习'):current.name
  if(!mobile){
   g.save()
   if(grip){g.translate((W-176)/4-66,-7);g.scale(.91,.92)}
   box(11,24,124,30,'#191034ed');box(11,24,3,30,hot)
-  label(name.length>14?name.slice(0,12)+'…':name,73,37,name.length>10?8:10)
-  label(clock(Math.max(0,t))+' / '+clock(duration),73,49,8,pink)
+  label(name.length>13?name.slice(0,12)+'…':name,73,37,name.length>10?8.6:10)
+  label(clock(Math.max(0,t))+' / '+clock(duration),73,49,9,pink)
   box(13,65,120,105,'#190f32df')
   box(12,65,122,2,hot);box(12,168,122,2,hot)
   label(intact?'★  全连保持  ★':'最高连击 '+max,73,82,10,intact?gold:white)
   pop(combo,73,117,33+Math.round(pulse*6),hot)
   label('C O M B O',73,130,9,white)
-  label(fire?'★  FEVER  ★':'能量  '+gauge+' / 8',73,146,fire?13:10,hot)
-  for(let i=0;i<16;i++)box(19+i*6.8,152,5,9,i<pc*16?fire?(i%2?gold:pink):mint:'#503565')
+  label(gaugeText(t),73,146,10,hot)
+  for(let i=0;i<16;i++)box(19+i*6.8,152,5,9,i<pc*16?tier===3?prism[i%6]:hot:'#503565')
   for(let i=0;i<26;i++){
    let a=i*4.2+19,h=Math.floor((spectrum?spectrum[Math.floor(i**1.4)]/10:0)+2+pulse*6)
    for(let j=0;j<h;j+=4)box(a,203-j,3,3,j>18?gold:colors[Math.floor(i/7)])
@@ -506,26 +659,30 @@ function leftPanel(t){
   if(t-lastFC<2&&!grip)pop('FULL COMBO',73,222,16,gold)
   g.restore()
   let right=grip?W-(W-176)/4-20:W-72
-  if(fire)pop('FEVER!',right,grip?28:62,(grip?16:20)+Math.floor(pulse*4),gold)
+  if(fire){
+   const titleSize=tier===2?(grip?14:17):(grip?17:21)
+   pop(stageName[tier],right,grip?27:60,titleSize+Math.floor(pulse*2),hot)
+   if(!grip)pop(['','一阶段','二阶段','全屏点按'][tier],right,78,10,white)
+  }
   else if(demo)pop('AUTO PLAY',right,grip?28:62,grip?11:13,mint)
-  if(!grip&&t>=0&&practice&&t-stamp>.65)pop('长条按到底',right,81,10,white)
+  if(!fire&&!grip&&t>=0&&practice&&t-stamp>.65)pop('长条按到底',right,81,10,white)
 
  }
 }
 function verdict(t,y){
  let px=grip?W-(W-176)/4:W-72,py=grip?56:105
- let n=holds.find(Boolean)
+ let n=holds.find(n=>n&&!n.free)
  if(!mobile&&(n||feedback&&t-feedback.t<.4)){
   box(px-53,py-17,106,22,'#191035ec')
   box(px-53,py+5,106,1,n?colors[n.lane]:gold)
  }
- if(n){pop('按住 '+keys[n.lane].toUpperCase(),px,py,15,colors[n.lane]);return}
+ if(n&&!n.free){pop('按住 '+keys[n.lane].toUpperCase(),px,py,15,colors[n.lane]);return}
  if(feedback&&t-feedback.t<.4){
   let v=feedback.v,age=t-feedback.t
   let msg=v===2&&feedback.tail?'长按中断':v===2?'MISS':v===0?'PERFECT':'GOOD'
   pop(msg,px,py-age*5,16+Math.round(4*decay(age,.16)),[gold,mint,pink][v])
  }
- if(!grip&&t-stamp<.65&&combo>0)pop('× '+combo,px,81,13,gold)
+ if(!tier&&!grip&&t-stamp<.65&&combo>0)pop('× '+combo,px,81,13,gold)
 }
 
 function scene(t,H){
@@ -543,9 +700,10 @@ box(0,floor,W,H,ink);box(0,floor,W,3,'#ac548a');box(0,floor+5,W,2,'#553267')
 for(let i=0;i<48;i++)box(r()*W,floor+9+r()*(H-floor),r()*34,2,'#31204f')
 }
 if(stage===2){box(0,0,W,H,'#15175088');for(let i=0;i<145;i++){let a=(r()*W+W-t*50%W)%W,b=(r()*H+t*155)%H;line(a,b,a-2,b+6,'#98eaff77')}}
-if(!home)concert(t,floor,H)
+if(!home){concert(t,floor,H);if(tier>=2)rushSky(t,H,floor)}
 let x=mobile?(home?(lobbyFloor<340?270:204):263):(grip&&!home?W-(W-176)/4:W*(home?.762:.844)),s=mobile?(home?Math.max(3,Math.min(7,Math.floor((lobbyFloor<340?lobbyFloor-28:lobbyFloor-152)/24))):4):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
 for(let i=0;i<31;i++){let a=x+5*s+i,b=floor-10-(i/31)**3*(20+8*Math.sin(t*4));box(a,b,11,12,ink);box(a+2,b+2,7,8,'#e0b7cc')}
+if(!home&&tier>=2)wings(x,y+bob,t)
 cat.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!=' ')box(x+(i-11)*s,y+j*s+(j<17?bob:0),s,s+(j==16?3:0),{'#':j==11&&t%4<.12?white:ink,w:white,p:pink,m:mint,s:'#e0b7cc'}[v])}))
 for(let i=0;i<3;i++){let a=x-54+i*48,b=y-7-12*(i%2)+Math.sin(t*4+i)*4;box(a,b,6,4,ink);box(a+4,b-9,2,10,ink);box(a+5,b-9,5,3,ink);box(a+1,b,4,3,mint)}
 deck(x,floor-6,t,home?pulse:energy)
@@ -597,6 +755,7 @@ const effects=$('#effects')
 let kickAt=-100,kickSide=1,shaking=false,shakeOn=!reduced
 const shakeButton=$('#shake')
 function resetShake(){
+ panX=panY=0;magnify=1
  kickAt=-100
  if(shaking){c.style.transform='';shaking=false}
 }
@@ -612,14 +771,16 @@ function shakeFrame(t){
  const age=t-kickAt
  if(age<0)return
  // Smoothly approach the displacement limit even on very long charts.
- const strength=combo/(combo+36),span=.128+.114*strength
+ const strength=combo/(combo+36),span=.128+.114*strength+.032*tier
  if(age>=span){resetShake();return}
  const envelope=(1-age/span)**1.65
- const amplitude=(.0012+.015*strength)*Math.min(W,H)*envelope
+ const amplitude=Math.min(.036,(.0012+.015*strength)*[1,1.12,1.95,2.52][tier])*Math.min(W,H)*envelope
  const dx=kickSide*amplitude*Math.cos(age*74)
- const dy=-.64*amplitude*Math.cos(age*98+.24)
+ const dy=-.64*amplitude*Math.cos(age*(tier>=2?116:98)+.24)
  // Cover all four edges throughout the kick, leaving the input surface stationary.
  const zoom=1+2.08*amplitude*Math.max(1/W,.64/H)
+ magnify=zoom
+ panX=hud.width*(dx/W+(1-zoom)/2);panY=hud.height*(dy/H+(1-zoom)/2)
  c.style.transform='translate3d('+(100*dx/W)+'%,'+(100*dy/H)+'%,0) scale('+zoom+')'
  shaking=true
 }
@@ -716,7 +877,83 @@ function mapForPlay(){
  }
  return arr
 }
+// Live progression is independent of the total combo and of the final score.
+let punchTime=-100,tier=0,chain=0,bonusEnd=-100,explosions=[],tapsFX=[]
+const stageName=['','FEVER','OVERDRIVE','BONUS']
+const hotColor=[mint,gold,'#ff81eb','#ffdf64']
+const prism=['#ff557e','#ff9847','#ffe361','#6affcf','#62bfff','#bf85ff']
+function targetChain(){return demo?3:tier===1?16:24}
+function bonusActive(t){return tier===3&&t<bonusEnd}
+function resetPower(){
+ tier=chain=gauge=0;bonusEnd=fireUntil=-100
+}
+function expirePower(t){
+ if(tier===3&&t>=bonusEnd)resetPower()
+}
+function remaining(t){
+ return tier===3?clamp((bonusEnd-t)/8):tier?chain/targetChain():gauge/(demo?3:8)
+}
+function gaugeText(t){
+ if(tier===3)return '任意点按  '+Math.max(0,bonusEnd-t).toFixed(1)+' s'
+ if(tier)return (tier===1?'二阶段':'奖励')+'  '+chain+' / '+targetChain()
+ return '能量  '+gauge+' / '+(demo?3:8)
+}
+function buildPower(n,t){
+ expirePower(t)
+ if(tier===3)return
+ if(!tier){
+  gauge+=n.end>n.t?2:1
+  if(gauge<(demo?3:8))return
+ }else if(++chain<targetChain())return
+ tier++;chain=gauge=0;burst=t;fireUntil=Infinity
+ if(tier===3){
+  bonusEnd=fireUntil=t+8
+  for(let note of notes)if(!note.done&&(note.t<bonusEnd||note.holding))note.free=true
+ }
+ if(tier===1)fanfare(false)
+ else{
+  const a=ac.currentTime
+  ;(tier===2?[64,71,76,83]:[72,76,79,83,88,91]).forEach((p,i)=>tone(a+i*.047,hz(p),.22,.042,'triangle'))
+  tone(a,155,.25,.12,'sine',42)
+ }
+}
+// A single tap triggers all heads of a bonus chord. Tails stay latched.
+function freeTap(t,lane=-1){
+ expirePower(t)
+ const active=bonusActive(t)
+ let best
+ for(const n of notes){
+  if(n.t>t+.155)break
+  if(!n.free||n.done||n.holding||n.t<t-.155)continue
+  if(!best||Math.abs(n.t-t)<Math.abs(best.t-t))best=n
+ }
+ if(!active&&!best)return false
+ if(best){
+  for(const n of notes){
+   if(n.t>best.t)break
+   if(n.free&&!n.done&&!n.holding&&n.t===best.t){flash[n.lane]=t;press(n,t)}
+  }
+  return true
+ }
+ // Let a normal note at the exit be played in its regular early window.
+ if(lane>=0&&notes.some(n=>!n.free&&!n.done&&n.lane===lane&&Math.abs(n.t-t)<=.155))return false
+ return true
+}
+window.addEventListener('pointerdown',e=>{
+ if(state!=='play'||demo||pause.contains(e.target))return
+ let t=ac.currentTime-start
+ if(!bonusActive(t)&&t>bonusEnd+.16)return
+ const rect=screenRoot.getBoundingClientRect()
+ const u=(e.clientX-rect.left)/rect.width,v=(e.clientY-rect.top)/rect.height
+ const pad=padKeys.indexOf(e.target.closest?.('#grip button'))
+ const lane=pad>=0?pad:Math.floor((u-.5)*W/width()*4+2)
+ if(!freeTap(t,lane))return
+ e.preventDefault();e.stopImmediatePropagation()
+ if(!reduced){tapsFX.push({u:clamp(u),v:clamp(v),t});if(tapsFX.length>12)tapsFX.shift()}
+},true)
+
 function startRound(){
+ resetPower();punchTime=-100;explosions=[];tapsFX=[]
  resetShake()
  gauge=0;fireUntil=burst=impact=stamp=lastFC=-100;lastStrike=[];holds=[];held.clear();fingers.clear();playedHolds=0;drums=prevBass=0
 }
@@ -733,9 +970,13 @@ function fanfare(end){
 function sparks(l,t,tail=false){
  lastStrike[l]=impact=t
  if(combo>0&&shakeOn){kickAt=t;kickSide=l<2?-1:1}
- for(let i=0;i<(reduced?5:tail?29:19);i++){
-  let a=Math.random()*Math.PI,r=38+Math.random()*(tail?195:140)
-  fx.push({l,t,x:r*Math.cos(a),y:-r*Math.sin(a)-20,col:i%3===0?white:colors[l],len:Math.random()*.19+.21})
+ if(tier>=2&&!reduced){
+  explosions.push({t,l,prize:tier===3})
+  if(explosions.length>10)explosions.shift()
+ }
+ for(let i=0;i<(reduced?5:[19,26,48,72][tier]+(tail?10:0));i++){
+  let a=Math.random()*Math.PI,r=38+Math.random()*((tail?195:140)+tier*39)
+  fx.push({l,t,x:r*Math.cos(a),y:-r*Math.sin(a)-20,col:i%3===0?white:tier===3?prism[i%6]:tier===2?colors[i%4]:colors[l],len:Math.random()*.19+.21+tier*.045})
  }
 }
 function judge(n,v,t){
@@ -744,12 +985,14 @@ function judge(n,v,t){
  combo=v===2?0:combo+1;max=Math.max(max,combo)
  score=Math.round((counts[0]+counts[1]*.6)/notes.length*1e6)
  feedback={v,t,tail:n.end>n.t}
- if(v===2){resetShake();gauge=Math.max(0,gauge-2);return}
+ if(v===2){resetShake();if(tier!==3)resetPower();return}
+ buildPower(n,t)
  if(n.end>n.t)playedHolds++
  sparks(n.lane,t,n.end>n.t);playHit(n.lane,n.end>n.t?2:0)
- if(t>=fireUntil){
-  gauge+=n.end>n.t?2:1
-  if(gauge>=8){gauge=0;burst=t;fireUntil=t+7;fanfare(false)}
+ if(tier===3&&n.free&&t-punchTime>.126){
+  punchTime=t
+  tone(ac.currentTime,114,.145,.09,'sine',39)
+  tone(ac.currentTime,0,.12,.034,'noise')
  }
  if(combo%10===0)stamp=t
  if(combo===notes.length){lastFC=t;fanfare(true)}
@@ -758,7 +1001,7 @@ function release(l){
  held.delete(l)
  if(state!=='play'||demo)return
  let n=holds[l]
- if(n){let t=ac.currentTime-start;judge(n,t<n.end-.105?2:n.grade,t)}
+ if(n&&!n.free){let t=ac.currentTime-start;judge(n,t<n.end-.105?2:n.grade,t)}
 }
 function press(n,t){
  if(!demo)errors.push(Math.round(1000*(t-n.t)))
@@ -768,8 +1011,9 @@ function press(n,t){
 }
 function hit(l){
  if(state!=='play'||demo)return
- held.add(l)
- let t=ac.currentTime-start;flash[l]=t
+ let t=ac.currentTime-start
+ if((tier===3||t<=bonusEnd+.16)&&freeTap(t,l))return
+ held.add(l);flash[l]=t
  let old=holds[l]
  if(old&&t>=old.end)judge(old,old.grade,t)
  let n
@@ -787,7 +1031,7 @@ function updateNotes(t){
   if(demo&&!n.holding)press(n,n.t)
   if(n.holding){
    if(t>=n.end)judge(n,n.grade,n.end)
-   else if(!demo&&!held.has(n.lane)&&t>(n.resumeBy??-Infinity))judge(n,2,t)
+   else if(!n.free&&!demo&&!held.has(n.lane)&&t>(n.resumeBy??-Infinity))judge(n,2,t)
   }else if(!n.done&&t>n.t+.155)judge(n,2,t)
  }
 }
@@ -1202,7 +1446,7 @@ if(end){
 }else{pausedAt=ac.currentTime-start;ac.suspend()}
 let fc=counts[2]===0,rank=score>=950000?'S':score>=850000?'A':score>=700000?'B':'C'
 $('h1').textContent=end?(fc?'FULL COMBO!':'评级 '+rank):'暂停演奏'
-$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':((grip||manualDual)?'左手 D、F　右手 J、K':'点按轨道或按 D F J K')+'<br>长条按到尾端，零失误即可全连<br>单击 +1 能量　长按 +2　集满 8 点爆发'
+$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':((grip||manualDual)?'左手 D、F　右手 J、K':'点按轨道或按 D F J K')+'<br>长条按到尾端，零失误即可全连<br>8 能量进入一阶段 · 再连 16 次进二阶段<br>再连 24 次，奖励 8 秒全屏踩拍'
 if(!demo&&errors.length>=6){let e=median(errors);$('p').innerHTML+='<br>命中偏差中位数　'+(e<0?'早 ':'晚 ')+Math.abs(e)+' ms'}
 resume.textContent=end?(demo?'亲自练习':'再来一局'):'继续演奏'}
 pause.onclick=()=>dialog(false)
@@ -1238,13 +1482,15 @@ if(typeof ResizeObserver!=='undefined'){
 }
 layoutLobby()
 function draw(){
+ type.clearRect(0,0,hud.width,hud.height)
 let t=(state==='menu'||state==='loading')?performance.now()/1000:ac.currentTime-start
 if(state==='play'&&meter){meter.getByteFrequencyData(spectrum);energy=(spectrum[0]+spectrum[1]+spectrum[2])/765}
 if(state==='play'){
  drums=Math.max(drums*.86,clamp((energy-prevBass)*6));prevBass=energy
- updateNotes(t)
+ expirePower(t);updateNotes(t)
 }
 let playing=state==='play'
+shakeFrame(t)
 const cut=mobile&&playing?Math.round(Math.min(282,Math.max(184*W/360,H*.345))):0
 if(cut){g.save();g.beginPath();g.rect(0,0,W,cut);g.clip()}
 if(mobile){
@@ -1268,7 +1514,7 @@ const top=cut+(mobile?38:32)
 let w=width(),d=w/4,x=(W-w)/2,y=H-(mobile?(manualDual?Math.max(104,W*.232):94):42),speed=(y-top)/1.56
 if(mobile){g.save();g.beginPath();g.rect(0,top,W,H-top);g.clip()}
 box(x-3,0,w+6,H,ink);box(x,0,w,H,'#493462')
-let power=t<fireUntil?gold:mint
+let power=hotColor[tier]
 for(let a of [x-3,x+w+1]){box(a,0,2,H,power);for(let i=0;i<8;i++)box(a,(i*39+t*70)%H,2,10,white)}
 if(!mobile)leftPanel(t)
 for(let i=0;i<4;i++){
@@ -1285,6 +1531,7 @@ if(t<fireUntil){
   let b=32+((t*130+j*73)%(y-32));box(a+1,b,2,11,col+'99');box(a+d-3,b,2,11,col+'99')
  }
 }
+if(tier>=2)hotRails(a,d,top,y,t,i)
 if(lit)for(let k=0;k<8;k++)box(a+1,y-12*k-12,d-2,12,col+['88','77','66','55','44','33','22','11'][k])
 if(!mobile)for(let k=0;k<7;k++)box(a+d/2-1,32+(k*39+t*60)%(y-32),2,2,col+'32')
 if(grip||manualDual){
@@ -1304,27 +1551,33 @@ for(let n of notes){
  if(b<top-12)break
  let a=x+n.lane*d
  if(n.end>n.t)trail(n,a,b,y,d,speed,t)
- if(mobile){g.save();g.translate(0,Math.round(b));g.scale(1,Math.max(1,Math.min(1.5,speed*.011)));jewel(a,0,d,colors[n.lane]);g.restore()}else jewel(a,b,d,colors[n.lane])
+ if(n.free)prize(a,b,d,t,n.lane)
+ else if(mobile){g.save();g.translate(0,Math.round(b));g.scale(1,Math.max(1,Math.min(1.5,speed*.011)));jewel(a,0,d,colors[n.lane]);g.restore()}else jewel(a,b,d,colors[n.lane])
 }
 burstFX(x,y,d,t)
-for(let n of holds)if(n&&n.end-t>.17){
+shockwaves(x,d,y,t)
+for(let n of holds)if(n&&!n.free&&n.end-t>.17){
  let a=x+d*(n.lane+.5)
  box(a-13,y-27,26,13,ink);label('按住',a,y-17,10,white)
 }
 if(t<fireUntil){
  for(let side of [x,x+w-3]){
-  box(side,32,3,y-32,gold)
+  box(side,32,3,y-32,power)
   for(let j=0;j<9;j++)box(side,32+(t*84+j*37)%(y-32),3,7,white)
  }
 }
 if(mobile){g.restore();phoneStrip(t,cut)}else{
-box(x,0,w,32,t<fireUntil?'#66215d':ink);box(x,31,w*clamp(t/duration),2,mint)
+box(x,0,w,32,[ink,'#66215d','#531b77','#7c353d'][tier]);box(x,31,w*clamp(t/duration),2,mint)
+if(tier>=2&&t-burst<1.28){
+ const msg=tier===3?'奖励 · 任意位置踩拍':'二阶段 · 再连 '+targetChain()+' 次'
+ pop(msg,x+w/2,21,12,white)
+}else{
 label(String(score).padStart(7,'0'),x+43,21,15);label(demo?'演示 '+combo:combo+' COMBO',x+w-(mobile?78:54),20,11,gold)
-verdict(t,y)}
+}verdict(t,y)}
+touchStars(t)
 if(t<0)pop(Math.max(1,Math.min(4,Math.ceil((phase-t)/beat))),W/2,mobile?(top+y)/2:H*.43,30,white)
 if(t>=duration+Math.max(0,-delay/1000)&&notes.every(n=>n.done))dialog(true)
 }
-shakeFrame(t)
 requestAnimationFrame(draw)}
 draw()
 </script></html>
