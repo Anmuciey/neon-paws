@@ -209,7 +209,8 @@ main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
 <script>
 'use strict'
 const $=s=>document.querySelector(s),c=$('canvas'),menu=$('#menu'),panel=$('#panel'),pause=$('#pause'),resume=$('#resume'),mode=$('#mode')
-let g=c.getContext('2d')
+const worldLayer=document.createElement('canvas'),screenInk=c.getContext('2d')
+let g=worldLayer.getContext('2d')
 let W,H,mobile,state='menu',hard=false,ac,out,start,beat=.48,notes,combo,max,counts,feedback,fx=[],flash=[],noise,score=0
 const ink='#20163e',mint='#72ffea',pink='#ff80b4',gold='#ffda83',white='#fff6de',colors=[mint,pink,gold,'#b49aff']
 const screenRoot=$('main'),padBar=$('#grip'),padKeys=[...padBar.querySelectorAll('button')],expand=$('#expand')
@@ -246,8 +247,8 @@ function resize(){
  layoutControls()
  const r=c.clientWidth/c.clientHeight
  mobile=r<=1
- W=c.width=mobile?Math.max(360,Math.round(510*r)):wide?Math.round(270*r):480
- H=c.height=Math.round(W/r)
+ W=worldLayer.width=mobile?Math.max(360,Math.round(510*r)):wide?Math.round(270*r):480
+ H=worldLayer.height=Math.round(W/r)
  resizeType()
  if(before!==undefined&&before!==mobile&&state==='play'){
   held.clear();fingers.clear();dialog(false)
@@ -259,6 +260,8 @@ function resizeType(){
  const scale=Math.min(devicePixelRatio||1,3,Math.sqrt(6000000/Math.max(1,c.clientWidth*c.clientHeight)))
  hud.width=Math.round(c.clientWidth*scale);hud.height=Math.round(c.clientHeight*scale)
  px=hud.width/W;py=hud.height/H
+ c.width=hud.width;c.height=hud.height
+ screenInk.imageSmoothingEnabled=false
  type.textAlign='center'
 }
 function label(s,x,y,size,col=white){
@@ -278,7 +281,14 @@ document.addEventListener('webkitfullscreenchange',resize)
 resize()
 
 function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
-function line(x,y,X,Y,col){let n=Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y)));for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,1,1,col)}
+function line(x,y,X,Y,col){
+ const dx=X-x,dy=Y-y,n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)))
+ if(!n)return
+ g.fillStyle=col
+ if(dy===0&&Number.isInteger(dx)){g.fillRect(Math.round(Math.min(x,X)),Math.round(y),n+1,1);return}
+ if(dx===0&&Number.isInteger(dy)){g.fillRect(Math.round(x),Math.round(Math.min(y,Y)),1,n+1);return}
+ for(let i=0;i<=n;i++)g.fillRect(Math.round(x+dx*i/n),Math.round(y+dy*i/n),1,1)
+}
 const letters={N:'11001 11001 11101 10101 10111 10011 10011',E:'11111 10000 10000 11110 10000 10000 11111',O:'01110 11011 10001 10001 10001 11011 01110',P:'11110 10011 10001 10011 11110 10000 10000',A:'01110 11011 10001 11111 10001 10001 10001',W:'10001 10001 10001 10101 10101 11111 01010',S:'01111 11000 10000 01110 00001 00011 11110'}
 function logo(x,y,s){for(let [dy,b,col] of [[5,3,ink],[0,3,ink],[3,0,'#b94376'],[0,0,null]])['NEON','PAWS'].forEach((word,j)=>[...word].forEach((ch,i)=>letters[ch].split(' ').forEach((row,k)=>[...row].forEach((v,l)=>{if(+v)box(x+(i*6+l)*s-b+Math.floor((7-k)*.7),y+(j*8+k)*s+dy-b,s+2*b,s+2*b,col||(j?k<4?mint:'#4ed9dd':k<4?white:gold))}))))}
 const cat=[
@@ -307,7 +317,7 @@ const cat=[
 '   #swww#ssss#wwws#   ',
 '    ##############    ']
 function disc(x,y,r,col){
-for(let i=-r;i<=r;i++){let h=Math.round(Math.sqrt(r*r-i*i));box(x-h,y+i,2*h+1,1,col)}}
+g.fillStyle=col;for(let i=-r;i<=r;i++){let h=Math.round(Math.sqrt(r*r-i*i));g.fillRect(Math.round(x-h),Math.round(y+i),2*h+1,1)}}
 function star(x,y,k,col){box(x-k,y,2*k+1,1,col);box(x,y-k,1,2*k+1,col);if(k>2)box(x-1,y-1,3,3,col)}
 function grapes(x,y,z){
 for(let j=0;j<4;j++)for(let i=0;i<4-j;i++){
@@ -809,12 +819,12 @@ let gauge=0,fireUntil=-100,burst=-100,impact=-100,lastStrike=[],holds=[],lastFC=
 let held=new Set(),playedHolds=0
 const keys='dfjk',clamp=v=>Math.min(1,Math.max(0,v)),decay=(age,span)=>age<0?0:clamp(1-age/span)
 const effects=$('#effects')
-let kickAt=-100,kickSide=1,shaking=false,shakeOn=!reduced
+let kickAt=-100,kickSide=1,shakeOn=!reduced
 const shakeButton=$('#shake')
 function resetShake(){
  panX=panY=0;magnify=1
  kickAt=-100
- if(shaking){c.style.transform='';shaking=false}
+
 }
 function setShake(on){
  shakeOn=on
@@ -842,8 +852,6 @@ function shakeFrame(t){
  const zoom=1+2.08*amplitude*Math.max(1/W,.64/H)
  magnify=zoom
  panX=hud.width*(dx/W+(1-zoom)/2);panY=hud.height*(dy/H+(1-zoom)/2)
- c.style.transform='translate3d('+(100*dx/W)+'%,'+(100*dy/H)+'%,0) scale('+zoom+')'
- shaking=true
 }
 
 function toggleFX(){effects.textContent=reduced?'特效 · 柔和':'特效 · 燃动'}
@@ -1161,9 +1169,15 @@ function routeFor(raw,duration,buffer,custom,period=.48,origin=0){
 const dark='#160e31',violet='#573b90',lilac='#a591fb',burn='#ff643c',red='#db3355',ice='#d2fff5'
 const mix=(a,b,u)=>a+(b-a)*u, smooth=x=>clamp(x)**2*(3-2*clamp(x))
 function poly(col,...v){
+ if(g===screenInk){
+  g.beginPath();g.moveTo(v[0],v[1])
+  for(let i=2;i<v.length;i+=2)g.lineTo(v[i],v[i+1])
+  g.closePath();g.fillStyle=col;g.fill()
+  return
+ }
  let top=9999,base=-9999
  for(let i=1;i<v.length;i+=2){top=Math.min(top,v[i]);base=Math.max(base,v[i])}
- let points=[]
+ let points=[];g.fillStyle=col
  for(let j=Math.floor(top);j<base;j++){
   points.length=0
   for(let i=0,k=v.length-2;i<v.length;k=i,i+=2){
@@ -1171,7 +1185,7 @@ function poly(col,...v){
    if((a<=j&&j<b)||(b<=j&&j<a))points.push(Math.round(v[i]+(v[k]-v[i])*(j-a)/(b-a)))
   }
   points.sort((a,b)=>a-b)
-  for(let i=0;i+1<points.length;i+=2)box(points[i],j,Math.max(1,points[i+1]-points[i]),1,col)
+  for(let i=0;i+1<points.length;i+=2)g.fillRect(points[i],j,Math.max(1,points[i+1]-points[i]),1)
  }
 }
 function place(x,y,s=1,flip=1){
@@ -1184,7 +1198,9 @@ function bone(x,y,u,v,w,col){
 }
 function ring(x,y,r,col,w=2,aspect=1){
  const count=Math.max(18,Math.round(r*3))
- for(let j=0;j<count;j++){let a=j*6.283/count;box(x+Math.cos(a)*r,y+Math.sin(a)*r*aspect,w,w,col)}
+ g.fillStyle=col
+ const size=Math.round(w)
+ for(let j=0;j<count;j++){let a=j*6.283/count;g.fillRect(Math.round(x+Math.cos(a)*r),Math.round(y+Math.sin(a)*r*aspect),size,size)}
 }
 function kitten(x,y,s,t,scared=false){
  place(x,y,s)
@@ -1451,6 +1467,273 @@ function coat(c){
  box(-10,-32,6,2,white);box(-10,-28,7,2,c)
 }
 // A pilot owns the drawing of every pose. The chart, controls and scoring are shared.
+// The first character in a frame divides the scenery from the foreground.
+// Blit both scenery passes at the original pixel pitch, without quantizing the hero.
+let actorPass=false
+function presentWorld(){
+ const x=Math.round(panX),y=Math.round(panY)
+ screenInk.drawImage(worldLayer,x,y,Math.round(c.width*magnify),Math.round(c.height*magnify))
+}
+function startActorPass(){
+ if(actorPass)return
+ presentWorld()
+ g.save();g.resetTransform();g.clearRect(0,0,worldLayer.width,worldLayer.height);g.restore()
+ actorPass=true
+}
+
+// Complete character poses. Coordinates refer to the individual sheets, not
+// interchangeable body parts. The lobby retains its separate miniature sprite.
+const tide={
+ sources:['./lamia-story.png','./lamia-swim.png','./lamia-fight.png'],
+ images:[],ready:false,loading:null,
+ cells:[
+  [[0,0,626,619],[628,0,626,619],[0,627,626,627],[628,627,626,627]],
+  [[0,0,878,442],[887,0,887,442],[0,446,878,441],[887,446,887,441]],
+  [[0,0,845,439],[882,0,892,439],[0,440,845,447],[850,445,924,442]]
+ ]
+}
+function prepareTide(){
+ if(tide.loading)return tide.loading
+ tide.loading=Promise.all(tide.sources.map(async url=>{
+  const image=new Image()
+  image.src=url
+  await image.decode()
+  return image
+ })).then(images=>{
+  tide.images=images;tide.rig=rigSwimmer(images);tide.stills=rigStory(images[0]);tide.ready=true;return true
+ }).catch(()=>{tide.loading=null;return false})
+ return tide.loading
+}
+function seaKnight(){return activePilot.id==='lamia'&&tide.ready}
+function flightLine(){return Math.round(W*(activePilot.id==='lamia'?(mobile?.317:.294):.257))}
+function tideRunner(x,y,s,t,act,age,air,mode,pose){
+ if(pose?.scene==='handoff'){
+  scenePose(pose.ready<.61?0:1,x,y-1.3*s*Math.sin(pose.ready*Math.PI),72*s,t,pose)
+  return
+ }
+ if(pose?.scene==='rescue'){
+  const rest=pose.rest
+  scenePose(rest<.5?2:3,x,y,75*s,t,pose)
+  return
+ }
+ if(pose?.scene==='charge'){
+  scenePose(2,x,y,72*s,t,pose)
+  return
+ }
+ glideKnight(x,y,s,t,mode,pose)
+}
+// Rigid articulated pieces cut once from the same painted swimmer.
+// Joints overlap at the scales and armor cuffs. No per-frame clipping of the atlas.
+function cutPart(image,X,Y,w,h,outline){
+ const tex=document.createElement('canvas')
+ tex.width=w;tex.height=h
+ const p=tex.getContext('2d')
+ p.translate(-X,-Y)
+ p.clip(new Path2D(outline))
+ p.drawImage(image,0,0)
+ const half=document.createElement('canvas')
+ half.width=Math.ceil(w/2);half.height=Math.ceil(h/2)
+ const sub=half.getContext('2d')
+ sub.imageSmoothingQuality='high';sub.drawImage(tex,0,0,half.width,half.height)
+ return {tex,half,X,Y,w,h}
+}
+function rigSwimmer([story,swim,fight]){
+ const part=(...a)=>cutPart(swim,...a)
+ const chain={
+  fin:part(18,8,257,232,'M18 8H275V133L254 168 230 185 183 224 107 239 46 186 18 145Z'),
+  stalk:part(86,193,282,240,'M86 220L124 193 146 218 257 329 313 366 363 382 340 433 94 430Z'),
+  tail:part(263,254,400,185,'M263 310L404 299 498 282 576 263 624 258 661 274 616 359 568 411 457 439H317L315 380 263 362Z'),
+  hair:part(257,45,469,257,'M257 172L277 44H681L695 134 724 162 645 163 624 206 522 225 425 257 409 300H268Z'),
+  glove:part(776,173,85,140,'M777 290L796 252 802 173H861V313H786Z'),
+  arm:part(743,214,76,98,'M744 219L774 214 795 234 818 274 812 306 790 312 765 289 755 259Z'),
+  sleeve:part(412,152,306,153,'M412 264L524 235 627 196 678 152 717 192 690 252 520 263 498 304H412Z'),
+  body:part(531,4,306,409,'M594 4H837V177L790 174 795 244 767 268 673 352 558 413 531 389 587 329 570 269 655 247 650 227 596 192 615 142 601 80Z'),
+  // Fists for the close-up combo. Use the same armor and painted glove.
+  punch:cutPart(fight,1588,151,186,73,'M1588 192L1643 175 1686 151H1774V221H1592Z')
+ }
+ return chain
+}
+function joint(ctx,x,y,angle){
+ ctx.translate(x,y);ctx.rotate(angle);ctx.translate(-x,-y)
+}
+function piece(ctx,p){ctx.drawImage(ctx.getTransform().a<.56?p.half:p.tex,p.X,p.Y,p.w,p.h)}
+function makePathForSong(route){
+ if(!route)return
+ const steps=[]
+ // Treat split notes as one reach. Leave room to cross lanes before the
+ // next contact, even if a hold on the other lane hasn't ended.
+ for(const n of route.playable){
+  if(!n.run)continue
+  const prev=steps.at(-1)
+  if(prev&&n.t-prev.t<.092){
+   prev.air=.5
+   prev.end=Math.max(prev.end,n.end)
+   continue
+  }
+  if(prev)prev.end=Math.min(prev.end,n.t-Math.min(.19,(n.t-prev.t)*.9))
+  steps.push({t:n.t,end:n.end,air:n.lane?1:0})
+ }
+ route.motion=steps
+}
+function flightAltitude(t,gap){
+ const steps=trip?.motion
+ if(!steps?.length)return 0
+ let a=0,b=steps.length
+ while(a<b){const m=(a+b)>>1;if(steps[m].t<=t)a=m+1;else b=m}
+ const from=steps[a-1],to=steps[a],height=gap*.81
+ if(!to)return from.air*height*(1-smooth((t-from.end-.025)/.23))
+ const end=from?.end??to.t-.45,span=to.t-end
+ const launch=Math.min(.225,span*.86)
+ const lift=smooth((t-to.t+launch)/Math.max(.001,launch))
+ const up=from?.air??0
+ if(span>.47){
+  const settle=up*(1-smooth((t-end-.03)/.22))
+  return height*(settle+(to.air*lift))
+ }
+ return height*mix(up,to.air,lift)
+}
+// A fast attack and a longer return. Evaluate the skeleton against music time,
+// including on a 120 Hz screen, without advancing the phase by frame count.
+function strikeMotion(t){
+ let strike=0,duck=0,upper=0,recoil=0,heldUp=false,launch=0
+ const events=trip?.events||[]
+ for(let i=events.length-1;i>=0;i--){
+  const e=events[i],dt=t-e.t
+  if(dt<0||dt>.36)continue
+  const weight=smooth(dt/.042)*(1-smooth((dt-.076)/.205))
+  if(e.miss)recoil=Math.max(recoil,weight)
+  else if(e.great)duck=Math.max(duck,weight)
+  else{
+   strike=Math.max(strike,weight)
+   if(e.air)upper=Math.max(upper,weight)
+   launch=Math.max(launch,Math.sin(Math.PI*clamp(dt/.315)))
+  }
+ }
+ if(holds?.some(n=>n?.run)&&events.length){
+  const dt=t-events.at(-1).t
+  if(dt>=0){heldUp=!!holds[2];strike=Math.max(strike,.95*smooth(dt/.046));if(heldUp)upper=Math.max(upper,strike)}
+ }
+ return {strike,duck,upper,recoil,launch}
+}
+function glideKnight(x,y,s,t,mode,pose){
+ const r=tide.rig,ctx=screenInk
+ const trail=pose?.scene==='trail',running=trail||pose?.scene==='chase'
+ const {strike,duck,upper,recoil,launch}=running?strikeMotion(t):{strike:0,duck:0,upper:0,recoil:0,launch:0}
+ const gap=pose?.gap||56,alt=running?flightAltitude(t,gap):0
+ const m=g.getTransform(),sx=c.width/worldLayer.width*magnify,sy=c.height/worldLayer.height*magnify
+ const belt=flightLine(),unit=Math.min((belt-13)/880,.167*s)
+ const phase=t*(reduced?3.5:8.5),amount=reduced?.28:1
+ const wave=(offset)=>amount*Math.sin(phase-offset)
+ const drive=wave(0),pitch=drive*.038+.28*recoil+.21*duck-.12*upper-.16*(pose?.dive||0)
+ const floor=pose?.floor??y
+ const base=floor-Math.max(alt,floor-y)-6-2.3*drive
+ const targetX=x+37-10+4*strike+2.8*launch-5*recoil-3*duck
+ const targetY=base-(154+70*(pose?.dive||0))*unit+unit*(28*duck-24*upper)
+ const sc=sx*unit
+ startActorPass()
+ ctx.save()
+ ctx.globalAlpha=g.globalAlpha
+ ctx.imageSmoothingEnabled=true
+ ctx.imageSmoothingQuality='low'
+ ctx.translate((m.e+m.a*targetX)*sx+panX,(m.f+m.d*targetY)*sy+panY)
+ ctx.scale(sc*m.a,sy*unit*m.d);ctx.translate(-835,-240)
+ joint(ctx,708,242,pitch)
+ // The wave propagates from the pelvis down the tail and reaches the fluke last.
+ ctx.save()
+ joint(ctx,620,302,-pitch*.86+.085*wave(.5)-.03)
+ piece(ctx,r.tail)
+ joint(ctx,335,399,.207*wave(1.46)+.012)
+ piece(ctx,r.stalk)
+ joint(ctx,118,219,.245*wave(2.58)-.035)
+ piece(ctx,r.fin)
+ ctx.restore()
+ ctx.save()
+ joint(ctx,688,137,.075*wave(1.05)-.02+.065*launch)
+ piece(ctx,r.hair)
+ ctx.restore()
+ ctx.save()
+ joint(ctx,680,209,.079*wave(1.2)+.12*strike-.16*duck)
+ piece(ctx,r.sleeve)
+ ctx.restore()
+ // Rotate upper arm and gauntlet independently. At full extension the distal
+ // joint lands on the timing marker. Recoil bends the elbow first.
+ ctx.save()
+ const shoulder=.09*wave(.32)-.96*strike-.22*upper+.38*recoil
+ joint(ctx,760,237,shoulder)
+ piece(ctx,r.arm)
+ joint(ctx,796,283,1.147*strike-.24*upper-shoulder+.1*wave(1.8))
+ piece(ctx,r.glove)
+ ctx.restore()
+ piece(ctx,r.body)
+ ctx.restore()
+ if(!trail&&!reduced){
+  for(let j=0;j<6;j++){
+   const u=mod(t*1.85+j*.383,1)
+   star(targetX-unit*(418+344*u),base-unit*(30+j*24+Math.sin(u*6+j)*25),j%3?1:2,j%2?mint:ice)
+  }
+ }
+}
+
+
+// All four story poses share the same folded tail position, so each can
+// continue the idle stroke on the same clock during a cut.
+function rigStory(atlas){
+ return tide.cells[0].map(([x,y,w,h],i)=>{
+  const tile=document.createElement('canvas')
+  tile.width=w;tile.height=h
+  const ctx=tile.getContext('2d')
+  ctx.drawImage(atlas,x,y,w,h,0,0,w,h)
+  const fluke='M25 311L136 309 233 311 239 446 158 487 126 488 31 448Z'
+  const locks='M0 25L239 29 315 45 342 152 297 222 236 287 189 305 0 307Z'
+  const tail=cutPart(tile,22,306,220,188,fluke)
+  const hair=cutPart(tile,0,22,350,290,locks)
+  ctx.fillStyle='black';ctx.globalCompositeOperation='destination-out'
+  ctx.fill(new Path2D(fluke));ctx.fill(new Path2D('M0 25L228 29 305 45 334 152 288 222 221 287 174 305 0 307Z'))
+  const grip=i===0?'M480 230L513 190 548 147 625 138 625 207 544 235 495 259Z':null
+  const palm=grip?cutPart(tile,475,134,151,128,grip):null
+  if(grip)ctx.fill(new Path2D(grip))
+  // Round the pivots inside the silhouette; the sleeve overlaps the wrist.
+  ctx.globalCompositeOperation='source-over'
+  const socket=(x,y,rx,ry,c)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()}
+  socket(142,486,12,11,'#212544')
+
+  if(grip)socket(492,235,14,13,'#1a2146')
+
+  return {tile,tail,hair,palm,w,h}
+ })
+}
+function scenePose(index,x,y,w,t,pose){
+ const {tile,tail,hair,palm,h,w:width}=tide.stills[index]
+ const k=w/width,ctx=screenInk,m=g.getTransform()
+ const sx=c.width/worldLayer.width*magnify,sy=c.height/worldLayer.height*magnify
+ const move=reduced?.15:1,phase=t*3.5
+ const left=x-w*(index<2?.674:.68),top=y-k*h*.978
+ startActorPass()
+ ctx.save()
+ ctx.translate((m.e+m.a*left)*sx+panX,(m.f+m.d*top)*sy+panY)
+ ctx.scale(k*m.a*sx,k*m.d*sy)
+ if(pose.dive){
+  // Keep the temples anchored as she leans over the first stretch of road.
+  const u=pose.dive,unit=Math.min((flightLine()-13)/880,.167*w/72)
+  const headX=.69*width,headY=.163*h
+  const dx=(27-73*unit-1.15*w/72)*u,dy=(-6-2.3*Math.sin(t*(reduced?3.5:8.5))-350*unit+k*h*.815)*u
+  ctx.translate(dx/k,dy/k)
+  ctx.translate(headX,headY);ctx.rotate(.69*u);ctx.scale(1-.14*u,1-.14*u);ctx.translate(-headX,-headY)
+ }
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium'
+ ctx.save();joint(ctx,142,484,Math.sin(phase-1.4)*.129*move);piece(ctx,tail);ctx.restore()
+ ctx.save();joint(ctx,323,139,Math.sin(phase)*.055*move);piece(ctx,hair);ctx.restore()
+ ctx.drawImage(tile,0,0)
+ if(palm){
+  ctx.save()
+  joint(ctx,493,235,-.82*smooth(pose.ready*1.58)+.036*Math.sin(phase)*move)
+  piece(ctx,palm);ctx.restore()
+ }
+ ctx.restore()
+}
+
+
+
 const pilotRoster=[
  {id:'lain',name:'Lain',color:mint,draw:drawLain},
  {id:'lamia',name:'拉弥亚',color:'#98e4ff',draw:drawLamia,reach:6,hand:reefHand,swipe:reefSwipe,jet:reefJet,lobbyScale:.749}
@@ -1459,6 +1742,7 @@ let activePilot=pilotRoster[0]
 const cyclePilot=$('#pilot')
 function selectPilot(pilot){
  activePilot=pilot
+ if(pilot.id==='lamia')prepareTide()
  menu.setAttribute('aria-label','演奏大厅 · 主角 '+pilot.name)
  cyclePilot.style.setProperty('--accent',pilot.color)
  cyclePilot.textContent='主角　'+pilot.name
@@ -1473,7 +1757,19 @@ cyclePilot.onclick=()=>{
 }
 try{activePilot=pilotRoster.find(p=>p.id===localStorage.getItem('npPilot'))||activePilot}catch{}
 selectPilot(activePilot)
-function runner(...pose){activePilot.draw(...pose)}
+function runner(x,y,s,t,act='run',age=1,air=false,mode=0,pose=null){
+ if(!pose?.lobby&&seaKnight())tideRunner(x,y,s,t,act,age,air,mode,pose)
+ else if(activePilot.id==='lain'&&!pose?.lobby){
+  const bg=g,m=bg.getTransform(),ctx=screenInk
+  const sx=c.width/worldLayer.width*magnify,sy=c.height/worldLayer.height*magnify
+  startActorPass()
+  ctx.save()
+  ctx.translate(panX+m.e*sx,panY+m.f*sy);ctx.scale(m.a*sx,m.d*sy)
+  ctx.globalAlpha=bg.globalAlpha
+  g=ctx
+  try{activePilot.draw(x,y,s,t,act,age,air,mode,pose)}finally{g=bg;ctx.restore()}
+ }else activePilot.draw(x,y,s,t,act,age,air,mode,pose)
+}
 function lobbyPilot(t,floor,pulse){
  const compact=mobile&&floor<310
  const x=Math.round(mobile?(compact?178:102):W*(grip?.61:.585))
@@ -1849,6 +2145,16 @@ function reefJet(x,y,t,jet){
  }
 }
 function reefSwipe(x,y,d,k,reach,t,open){
+ if(tide.ready){
+  place(x,y,k,d)
+  g.rotate((reach-.45)*.42)
+  g.imageSmoothingEnabled=true
+  const fist=tide.rig.punch
+  g.drawImage(fist.tex,-78,-16,92,36)
+  if(reach>.25&&!reduced)reefArc(-3,0,32,sea.aqua)
+  g.restore()
+  return
+ }
  const m=sea
  place(x,y,k,d)
  g.rotate((reach-.4)*.39)
@@ -2265,8 +2571,8 @@ function windup(t,p,cx,cy,base){
  box(0,34,W,base-36,'rgba(29,8,56,'+.42*grow+')')
  const s=(mobile?1.9:1.32)*grow
  if(s>.04){
-  runner(x,base-8,s,t,'ready',1,false,3,{handX:9+11*p,handY:-34-20*p,band:true,drop:0,look:1})
-  const u=x+s*(9+11*p),v=base-8-s*(34+20*p)
+  runner(x,base-8,s,t,'ready',1,false,3,{scene:'charge',handX:9+11*p,handY:-34-20*p,band:true,drop:0,look:1})
+  const u=x+s*(seaKnight()?17:9+11*p),v=base-8-s*(seaKnight()?62:34+20*p)
   for(let j=0;j<17;j++){
    const a=j*2.4+t*4,r=mod(j*.13-t,1)*65
    line(u+r*Math.cos(a),v+r*Math.sin(a),u+r*.65*Math.cos(a),v+r*.65*Math.sin(a),gold)
@@ -2317,22 +2623,25 @@ function rescueShot(t){
  // The catch is a coupled two-arm pose. The kitten follows the gauntlets after contact.
  const scale=mobile?1.91:1.62,entry=ramp(a,1,2.35),squish=leapSquash(a)
  const hx=mix(-32,cx-18,entry),y=floor+5*squish
+ const siren=seaKnight(),rest=ramp(a,2.87,3.25)
  const up=1-ramp(a,2.8,3.32),handY=-29-24*up
- const reach=activePilot.reach||0,kittenX=hx+scale*(14+reach),kittenY=y+scale*(handY-7)
+ const reach=activePilot.reach||0
+ const kittenX=hx+scale*(siren?mix(16.6,15.8,rest):14+reach)
+ const kittenY=siren?y-scale*mix(64,49.7,rest)-11:y+scale*(handY-7)
  if(entry>0){
   if(entry<.85)runner(hx,y,scale,t,'run')
   else{
-   runner(hx,y,scale,t,a>3.12?'win':'ready',1,false,1,{handX:19+reach,handY,band:true,look:up,drop:0})
-   bone(hx-7,y-scale*28,hx+scale*(6+reach),y+handY*scale,6,dark)
-   bone(hx-7,y-scale*28,hx+scale*(6+reach),y+handY*scale,4,violet)
+   runner(hx,y,scale,t,a>3.12?'win':'ready',1,false,1,{scene:'rescue',rest,handX:19+reach,handY,band:true,look:up,drop:0})
+   if(!siren)bone(hx-7,y-scale*28,hx+scale*(6+reach),y+handY*scale,6,dark)
+   if(!siren)bone(hx-7,y-scale*28,hx+scale*(6+reach),y+handY*scale,4,violet)
   }
  }
  if(a>.58){
   const free=ramp(a,.58,1.26)
-  const catX=fall>=1?kittenX:mix(W*.62,cx-18+scale*(14+reach),fall)+Math.sin(a*5)*(1-fall)*12
+  const catX=fall>=1?kittenX:mix(W*.62,cx-18+scale*(siren?16.6:14+reach),fall)+Math.sin(a*5)*(1-fall)*12
   const catY=mix(cy-37-55*Math.sin(free*1.57),kittenY,fall)-Math.sin(fall*3.14)*35
-  worriedCat(catX,catY,1.97,t,0,fall<.98,false,0)
-  if(entry>=.85){
+  worriedCat(catX,catY,siren?1.18:1.97,t,0,fall<.98,false,0)
+  if(entry>=.85&&!siren){
    for(let d of [-1,1])(activePilot.hand||glove)(kittenX+d*scale*9,y+scale*(handY+1),scale*.69,mint,d)
   }
  }
@@ -3044,12 +3353,14 @@ function capture(t){
  if(bd>0&&bd<1)boom(cx,cy+21,bd,96,gold)
  if(u>.115&&u<.34)for(let j=0;j<4;j++)fault(cx+(j-2)*17,cy+32,bd,j)
  // The camera reframes on the receiver, then pulls back to the first pursuit frame.
- let hx=mix(-69,W*.346,ramp(u,.392,.542)),ground=mix(floor+12,floor+29,zoom)
+ let hx=mix(-69,W*(mobile&&seaKnight()?.403:.346),ramp(u,.392,.542)),ground=mix(floor+12,floor+29,zoom)
  const hs=mix(mobile?1.12:1,mobile?2.91:2.58,zoom)
  const ready=ramp(u,.61,.75),look=ramp(u,.75,.82)*(1-ramp(u,.874,.93))
- hx=mix(hx,Math.round(W*.257)-37,ramp(u,.785,.946))+25*(ramp(u,.944,1)-ramp(u,.87,.94))
+ hx=mix(hx,flightLine()-37,ramp(u,.785,.946))+25*(ramp(u,.944,1)-ramp(u,.87,.94))
  ground=mix(ground,floor,ramp(u,.84,1))
- const handX=hx+hs*mix(25,-10,ready),handY=ground-hs*(34+ready*12+Math.sin(Math.PI*ready)*28)
+ const siren=seaKnight()
+ const handX=hx+hs*(siren?mix(17.2,-2.15,ready):mix(25,-10,ready))
+ const handY=ground-hs*(siren?44+ready*9+Math.sin(Math.PI*ready)*15:34+ready*12+Math.sin(Math.PI*ready)*28)
  if(u>.39){
   if(u>.86&&!reduced){
    for(let i=0;i<23;i++){
@@ -3057,8 +3368,21 @@ function capture(t){
     box(j,ground-1-(i*113)%89,12+(i%5)*8,1,i%2?mint:ice)
    }
   }
-  if(u<.864)runner(hx,ground,hs,t,'ready',1,false,0,{handX:(handX-hx)/hs,handY:(handY-ground)/hs,look,band:u>=.738,drop:ramp(u,.755,.84)})
-  else runner(hx,ground,hs,t,'run')
+  if(u<(siren?.879:.864))runner(hx,ground,hs,t,'ready',1,false,0,{scene:'handoff',ready,dive:ramp(u,.799,.879),handX:(handX-hx)/hs,handY:(handY-ground)/hs,look,band:u>=.738,drop:ramp(u,.755,.84)})
+  else runner(hx,ground,hs,t,'run',1,false,0,siren?{scene:'dive',dive:1-ramp(u,.879,.933)}:null)
+  if(siren&&!reduced&&u>.855&&u<.92){
+   const wake=ramp(u,.855,.92)
+   const spread=1+Math.round(37*wake),center=ground-36
+   g.save()
+   g.globalAlpha=.54*(1-wake)
+   ring(hx-8,center,spread,ice,2,.81)
+   for(let i=0;i<12;i++){
+    const y=center+(i-5.5)*(2+6*wake)
+    const x=hx-12-100*wake-(i*19%33)
+    box(x,y,Math.round(22+42*wake),i%3?1:2,i%2?mint:white)
+   }
+   g.restore()
+  }
  }
  if(releaseHead&&u<.738){
   const f=clamp((u-.372)/(.5625-.372))
@@ -3066,13 +3390,13 @@ function capture(t){
   const startX=mix(landX,a,ramp(f,0,.25)),startY=mix(landY,b,ramp(f,0,.25))
   let rx=f===1?handX:startX,ry=f===1?handY-7*hs:startY
   if(f<1&&!reduced)for(let i=0;i<9;i++)star(rx+Math.sin(i*3.1+t*14)*15,ry-i*5,i%3?1:2,i%2?gold:pink)
-  phones(rx,ry,mix(.75,hs*.72,ramp(f,0,.95)),0,Math.sin(f*6.28)*.86-.19*ready)
+  phones(rx,ry,mix(.75,hs*(siren?.37:.72),ramp(f,0,.95)),0,Math.sin(f*6.28)*.86-.19*ready)
  }
  if(u>.5625&&u<.628)boom(handX,handY-13,(u-.5625)/.065,47,mint)
  if(u>.735&&u<.841){
   const k=clamp((u-.735)/.106)
-  ring(hx-hs*9,ground-hs*46,16+61*k,'#7bf8f1',2)
-  for(let j=0;j<8;j++)star(hx-hs*9+Math.cos(.785*j)*(30+37*k),ground-hs*46+Math.sin(.785*j)*(30+37*k),2,white)
+  ring(hx-hs*(siren?2.15:9),ground-hs*(siren?58:46),16+61*k,'#7bf8f1',2)
+  for(let j=0;j<8;j++)star(hx-hs*(siren?2.15:9)+Math.cos(.785*j)*(30+37*k),ground-hs*(siren?58:46)+Math.sin(.785*j)*(30+37*k),2,white)
  }
  if(u>.885&&u<1)boom(hx-25,ground-4,(u-.885)/.115,52,mint)
  g.restore()
@@ -3547,7 +3871,7 @@ function armorField(x,y,s,t,armor,front){
 function chase(t){
  const q=trip,progress=clamp((t-q.road)/(q.fight-q.road))
  const zone=Math.min(4,Math.floor(progress*4)),fight=zone===4
- const floor=Math.round(mobile?H*.675:H-71),gap=mobile?96:56,tx=Math.round(W*.257),x=tx-37
+ const floor=Math.round(mobile?H*.675:H-71),gap=mobile?96:56,tx=flightLine(),x=tx-37
  const velocity=(W-tx+25)/(mobile?1.16:1.37),roadTime=t-q.road
  const events=q.events=q.events.filter(e=>t-e.t<.59)
  const hero=events.at(-1),age=hero?t-hero.t:2
@@ -3593,10 +3917,10 @@ function chase(t){
  let walk=hero&&age<.32?hero.act:'run'
  if(age>.31&&holds.some(Boolean))walk='ready'
  const scale=mobile?1.17:1.07
- const nextAir=notes.find(n=>n.run&&n.lane===2&&!n.done&&!n.holding&&n.t>t&&n.t-t<.16)
+ const nextAir=!seaKnight()&&notes.find(n=>n.run&&n.lane===2&&!n.done&&!n.holding&&n.t>t&&n.t-t<.16)
  const windUp=nextAir?smooth(1-(nextAir.t-t)/.16)*.8:0
- const rise=Math.max(0,trackView.lift-(hero?.air?decay(age,.31)*(mobile?62:47):0),windUp*(1-(hero?.air?decay(age,.31):0))*(mobile?72:45))
- if(trackView.jet)(activePilot.jet||engines)(x-2,floor-rise-(hero?.air?decay(age,.31)*(mobile?65:48):0),t,trackView.jet)
+ const rise=seaKnight()?trackView.lift:Math.max(0,trackView.lift-(hero?.air?decay(age,.31)*(mobile?62:47):0),windUp*(1-(hero?.air?decay(age,.31):0))*(mobile?72:45))
+ if(trackView.jet)(activePilot.jet||engines)(x-2,floor-(seaKnight()?Math.max(rise,flightAltitude(t,gap)):rise+(hero?.air?decay(age,.31)*(mobile?65:48):0)),t,trackView.jet)
  if(walk==='run'&&trackView.lift>19)walk='jump'
  if(holds.some(n=>n&&n.run)){
   const where=holds[2]?pos(2):pos(0)
@@ -3605,12 +3929,12 @@ function chase(t){
    star(tx+24*Math.cos(a),where+19*Math.sin(a),1,j%2?gold:mint)
   }
  }
- if(tier>=2&&!reduced)for(let j=2;j>0;j--){
-  g.save();g.globalAlpha=.17
-  runner(x-10*j,floor-rise,scale,t-.04*j,walk,age,hero?.air,tier)
+ if(tier>=2&&!reduced)for(let j=seaKnight()?1:2;j>0;j--){
+  g.save();g.globalAlpha=seaKnight()?.12:.17
+  runner(x-10*j,floor-rise,scale,t-.04*j,walk,age,hero?.air,tier,seaKnight()?{scene:'trail',floor,gap}:null)
   g.restore()
  }
- runner(x,floor-rise,scale,t,walk,age,hero?.air,tier)
+ runner(x,floor-rise,scale,t,walk,age,hero?.air,tier,seaKnight()?{scene:'chase',floor,gap}:null)
  if(trackView.lift>18&&age<.14&&!hero?.air){
   flashArc(x+10,floor-rise*.54,tier?gold:mint,17+rise*.26,.73,.69)
  }
@@ -4160,6 +4484,7 @@ stopTrack()
 initAudio()
 ac.resume();out=ac.createGain();out.gain.value=.66;out.connect(ac.destination)
 if(ac.createAnalyser){meter=ac.createAnalyser();meter.fftSize=256;meter.smoothingTimeConstant=.62;spectrum=new Uint8Array(meter.frequencyBinCount);out.connect(meter)}
+if(!demo&&activePilot.id==='lamia')prepareTide()
 const audioSong=demo?library[0]:current
 const firstTrack=audioSong===library[0]
 let data=firstTrack?trainingAudio:track
@@ -4178,7 +4503,7 @@ beat=songGrid(audioSong)?.[0]||.48
 notes=mapForPlay()
 duration=demo?12:data.duration
 trip=!demo&&campaign?routeFor(notes,duration,data,current.story,beat,songGrid(current)?.[1]):null
-if(trip)notes=trip.playable
+if(trip){notes=trip.playable;if(activePilot.id==='lamia')makePathForSong(trip)}
 source=ac.createBufferSource();source.buffer=data;source.connect(out)
 const audioStart=ac.currentTime+beat*4+Math.max(.38,beat+.08);start=audioStart+delay/1000;errors=[]
 startRound()
@@ -4248,6 +4573,10 @@ if(typeof ResizeObserver!=='undefined'){
 }
 layoutLobby()
 function draw(){
+ actorPass=false
+ try{drawScene()}finally{presentWorld()}
+}
+function drawScene(){
  type.clearRect(0,0,hud.width,hud.height)
 let t=(state==='menu'||state==='loading')?performance.now()/1000:ac.currentTime-start
 if(state==='play'&&meter){meter.getByteFrequencyData(spectrum);energy=(spectrum[0]+spectrum[1]+spectrum[2])/765}
