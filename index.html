@@ -1551,6 +1551,7 @@ function rigSwimmer([story,swim,fight]){
   // Fists for the close-up combo. Use the same armor and painted glove.
   punch:cutPart(fight,1588,151,186,73,'M1588 192L1643 175 1686 151H1774V221H1592Z')
  }
+ chain.fan=bindFan(chain)
  return chain
 }
 function joint(ctx,x,y,angle){
@@ -1634,6 +1635,212 @@ function combatKeys(sheet){
  keys.cross={pad,hand:keys.jab.arm}
  return keys
 }
+// Distances in the swim atlas. Each plate belongs to the same tapered
+// spine, from the hip to the stalk of the fin. Neighbouring scales overlap.
+function bindFan(r){
+ const guides=[[620,302],[577,329],[533,353],[488,373],[443,387],[395,395],
+  [350,397],[307,392],[265,379],[229,362],[194,340],[164,309],[139,274],[124,242],[118,219]]
+ const skin=document.createElement('canvas')
+ skin.width=680;skin.height=448
+ const p=skin.getContext('2d')
+ for(const q of [r.stalk,r.tail])p.drawImage(q.tex,q.X,q.Y)
+ // This long dorsal fin sits over several scales, but has only one root.
+ p.clearRect(430,274,50,30)
+ const crest=cutPart(skin,255,308,275,106,
+  'M255 311H526L493 342 452 359 416 378 319 408 370 372 311 374 257 355Z')
+ p.globalCompositeOperation='destination-out'
+ p.fill(new Path2D('M255 311H521L470 348 383 374 352 378 375 363 300 368 255 355Z'))
+ const parts=[]
+ let length=0
+ for(let i=0;i<guides.length-1;i++){
+  const [x,y]=guides[i],[b,c]=guides[i+1],dx=b-x,dy=c-y
+  const span=Math.hypot(dx,dy),rest=mod(Math.atan2(dy,dx),2*Math.PI)
+  const side=[94,104,96,92,99,88,74,44,35,31,30,26,22,18][i]
+  const edge=[56,33,32,25,24,21,17,13,12,11,10,9,7,7][i]
+  const tex=document.createElement('canvas')
+  tex.width=Math.ceil(edge+span+edge);tex.height=side*2
+  const q=tex.getContext('2d')
+  q.beginPath()
+  q.moveTo(0,side);q.quadraticCurveTo(0,0,edge,0);q.lineTo(tex.width-edge,0);q.quadraticCurveTo(tex.width,0,tex.width,side);q.quadraticCurveTo(tex.width,tex.height,tex.width-edge,tex.height);q.lineTo(edge,tex.height);q.quadraticCurveTo(0,tex.height,0,side)
+  q.clip()
+  q.translate(edge,side);q.rotate(-rest)
+  q.drawImage(skin,-x,-y)
+  parts.push({tex,edge,side,span,rest,s:length+span*.5})
+  length+=span
+ }
+ for(const bone of parts)bone.u=bone.s/length
+ // Neck and collar overlap while the gaze stays on the opponent.
+ const chest=cutPart(r.body.tex,0,0,306,409,'M0 145L133 147 185 174 227 152 266 175 306 173V409H0Z')
+ const head=cutPart(r.body.tex,0,0,306,409,'M0 0H306V172L252 172 219 159 201 178 151 156 0 149Z')
+ for(const part of [head,chest]){part.X=531;part.Y=4}
+ return {parts,chest,head,crest}
+}
+function finAttack(form){return form==='sweep'||form==='twin'}
+function sweepTiming(a,t){
+ // A pre-turn can start before the beat. Only a successful input
+ // unlocks the forward stroke, including on a chord or an early press.
+ const q=trip,beats=q.sweepBeats||[]
+ let i=0,j=beats.length
+ while(i<j){const mid=(i+j)>>1;if(beats[mid]<t-.12)i=mid+1;else j=mid}
+ let d=1,prep=0
+ for(;i<beats.length&&beats[i]<t+.15;i++){
+  const f=t-beats[i]
+  prep=Math.max(prep,ramp(f,-.15,-.012)*(1-ramp(f,.012,.12)))
+ }
+ for(const e of q.events)if(finAttack(e.form)&&t>=e.t&&t-e.t<.37){
+  if(d===1||d>.16)d=t-e.t
+ }
+ const coil=Math.max(prep,.98*ramp(d,0,.046)*(1-ramp(d,.055,.125)))
+ const power=ramp(d,0,.103)*(1-ramp(d,.128,.36))
+ const take=ramp(d,0,.06)*(1-ramp(d,.15,.35))
+ const blend=Math.max(.32*coil,take)
+ if(blend<=0&&power<=0)return
+ a.turn={d,coil,blend,power}
+}
+function fanTail(ctx,r,turn,phase,tension){
+ const {d,coil,power}=turn
+ const wave=n=>(reduced?.24:1)*Math.sin(phase-n)
+ const a=wave(.5)*.09-.035-.13*tension
+ const b=.206*wave(1.46)+.01,c=.26*wave(2.58)-.031
+ let x=620,y=302
+ // Delay increases along the stroke. A different release curve lets
+ // the fin trail behind the hips as the swimmer returns to the lane.
+ function angle(u,rest){
+  const w=ramp(d,-.026+.021*u,.071+.044*u)*(1-ramp(d,.111+.03*u,.277+.073*u))
+  const load=coil*(1-w)
+  const current=rest+a+b*ramp(u,.412,.56)+c*ramp(u,.94,1.08)-load*(.38+.14*u)
+  const end=2.08-2.87*u-.145*ramp(d,.089,.137)*u
+  return [mix(current,end,w),1-(.29+.34*u)*Math.sin(Math.PI*w)]
+ }
+ const joints=[]
+ for(const part of r.fan.parts){
+  const [rot,depth]=angle(part.u,part.rest)
+  joints.push({part,x,y,rot,depth})
+  x+=part.span*depth*Math.cos(rot);y+=part.span*depth*Math.sin(rot)
+ }
+ const [tip,depth]=angle(1.045,4.945)
+ ctx.save()
+ ctx.translate(x,y);ctx.rotate(tip-4.945)
+ ctx.scale(.78+.22*depth,.62+.38*depth)
+ ctx.translate(-118,-219);piece(ctx,r.fin);ctx.restore()
+ for(let i=joints.length-1;i>=0;i--){
+  const {part,x,y,rot,depth}=joints[i]
+  ctx.save()
+  ctx.translate(x,y);ctx.rotate(rot)
+  ctx.scale(depth,1)
+  ctx.drawImage(part.tex,-part.edge,-part.side)
+  ctx.restore()
+ }
+ const root=joints[3]
+ ctx.save()
+ ctx.translate(root.x,root.y)
+ ctx.rotate(root.rot-root.part.rest+.09*wave(1.7)+.12*power)
+ ctx.translate(-488,-373)
+ piece(ctx,r.fan.crest)
+ ctx.restore()
+ const offset=104*(.62+.38*depth)
+ return [x+offset*Math.cos(tip),y+offset*Math.sin(tip)]
+}
+
+// Keep the near arm behind the centre of mass and extend the far arm
+// toward the lane. The head counters the rotation of the spine.
+function counterTurn(ctx,r,turn,phase){
+ const {coil,power,blend,d}=turn
+ const reach=ramp(d,.014,.098)*(1-ramp(d,.133,.318))
+ const lean=-.43*blend-.25*power
+ const wave=(n)=>Math.sin(phase-n)*(reduced?.24:1)
+ joint(ctx,620,302,lean)
+ ctx.save()
+ joint(ctx,688,137,-lean*.63+.075*wave(1.05)-.02+.19*coil-.28*reach)
+ piece(ctx,r.hair);ctx.restore()
+ ctx.save()
+ joint(ctx,680,209,.079*wave(1.2)+.13*coil-.12*reach)
+ piece(ctx,r.sleeve);ctx.restore()
+ ctx.save()
+ const shoulder=.09*wave(.32)-.68*blend-.37*reach
+ joint(ctx,760,237,shoulder)
+ piece(ctx,r.arm)
+ joint(ctx,796,283,-shoulder+.1*wave(1.8)+1.55*reach+.61*blend)
+ piece(ctx,r.glove);ctx.restore()
+ ctx.save()
+ joint(ctx,745,169,-lean*.95+.09*reach)
+ piece(ctx,r.fan.head);ctx.restore()
+ piece(ctx,r.fan.chest)
+}
+function sweepPose(ctx,r,a,phase,unit,scene){
+ const {d,power,blend,coil}=a.turn
+ const t=scene.t
+ const spin=Math.sin(Math.PI*power)
+ const load=coil*(1-power)
+ const transfer=ramp(d,-.02,.089)*(1-ramp(d,.139,.32))
+ const hipX=scene.x-215*unit,hipY=scene.y+62*unit
+ const x=mix(hipX,scene.line-383*unit,transfer)-load*6
+ const contact=scene.floor-22-326*unit
+ const lift=Math.max(.51*load,transfer,ramp(d,0,.042)*(1-ramp(d,.185,.324)))
+ const y=mix(hipY,contact,lift)-unit*(57*spin+40*spin*(1-ramp(d,.102,.18)))
+ ctx.translate((x-hipX)/unit,(y-hipY)/unit)
+ const [fx,fy]=fanTail(ctx,r,a.turn,phase,a.brace*(1-blend))
+ counterTurn(ctx,r,a.turn,phase)
+ if(!scene.trail&&!reduced&&d<.18){
+  const tx=x+(fx-620)*unit,ty=y+(fy-302)*unit
+  for(const e of trip.events){
+   if(!finAttack(e.form)||t<e.t||t-e.t>.24)continue
+   const trace=e.trace??=[]
+   if(trace.length&&trace.at(-1).t>=t)continue
+   trace.push({x:tx,y:ty,t})
+   while(trace.length>2&&t-trace[0].t>.063)trace.shift()
+  }
+ }
+}
+function wakeSlice(e,t,x,y,gap,col){
+ const dt=t-e.t,samples=e.trace
+ if(!samples||samples.length<2||dt>.17)return
+ // Use a continuously tangent trail even at 30 Hz. The final point stays
+ // pinned to the leading fin, and older samples recede along the arc.
+ const path=[samples[0]]
+ let start=path[0]
+ for(let i=1;i<samples.length;i++){
+  const q=samples[i],b=samples[i+1]
+  const end=b?{x:(q.x+b.x)/2,y:(q.y+b.y)/2}:q
+  const steps=Math.max(2,Math.ceil(Math.hypot(end.x-start.x,end.y-start.y)/6))
+  for(let j=1;j<=steps;j++){
+   const u=j/steps,v=1-u
+   path.push({x:v*v*start.x+2*u*v*q.x+u*u*end.x,y:v*v*start.y+2*u*v*q.y+u*u*end.y})
+  }
+  start=end
+ }
+ g.globalAlpha*=ramp(dt,.038,.079)*(1-ramp(dt,.113,.165))
+ const lead=path.at(-1)
+ const first=path[0]
+ const dx=lead.x-first.x,dy=lead.y-first.y
+ if(dx*dx+dy*dy<5)return
+ for(let k=0;k<3;k++){
+  g.fillStyle=['#5358c9',col,white][k]
+  g.beginPath()
+  for(const sign of [1,-1])for(let j=0;j<path.length;j++){
+   const i=sign===1?j:path.length-1-j
+   const p=path[i],before=path[Math.max(0,i-1)],after=path[Math.min(i+1,path.length-1)]
+   const s=after.x-before.x,v=after.y-before.y
+   const span=Math.max(1,Math.hypot(s,v))
+   const w=sign*[4.8,3.45,1.46][k]*Math.sin((i+.06)*Math.PI/(path.length-.65))/span
+   g.lineTo(p.x-v*w,p.y+s*w)
+  }
+  g.closePath();g.fill()
+ }
+ star(lead.x,lead.y,3,white)
+ if(e.form==='twin'&&e.air){
+  const u=ramp(dt,.058,.106)
+  const q=mix(lead.y,y,u)
+  g.beginPath();g.moveTo(lead.x,lead.y)
+  g.quadraticCurveTo(x+24,(lead.y+q)/2,x,q)
+  g.strokeStyle=col;g.lineWidth=3;g.stroke()
+  g.strokeStyle=white;g.lineWidth=1;g.stroke()
+  star(x,q,4,white)
+ }
+}
+
+
+
 function planCombat(q){
  let lo=0,hi=0,prev=null
  for(const n of q.playable){
@@ -1642,6 +1849,7 @@ function planCombat(q){
   if(prev&&prev.lane!==n.lane&&n.t-prev.t<.055)prev.form=n.form='twin'
   prev=n
  }
+ q.sweepBeats=q.playable.filter(n=>n.run&&finAttack(n.form)&&n.end===n.t).map(n=>n.t)
 }
 function contactForm(n,v,tail){
  if(v===2)return 'miss'
@@ -1684,46 +1892,38 @@ function combatMotion(t){
   push(e.form,k)
   if(!e.miss)a.brace=Math.max(a.brace,1-ramp(d,0,.09))
  }
+ sweepTiming(a,t)
  const force=a.cross+a.jab+a.upper+a.sweep+a.evade+a.lance+a.miss
  if(force>1)for(const name of ['cross','jab','upper','sweep','evade','lance','miss'])a[name]/=force
  return a
 }
-function combatBody(ctx,r,a,drive,phase,unit){
+function combatBody(ctx,r,a,drive,phase,unit,scene){
+ if(a.turn&&(a.form==='sweep'||a.weight<.21||a.turn.power>.52)){
+  sweepPose(ctx,r,a,phase,unit,scene)
+  return
+ }
  const {cross=0,jab,upper,sweep,lance,evade,miss,brace,hold,release}=a
  const tension=brace*(1-a.weight)
  // Rotate about the belt. Lead with the shoulder, then the hips, then the fin.
- const lean=.05*drive-.16*tension+.108*cross+.155*jab-.08*upper-.48*sweep+.12*lance+.28*evade+.22*miss
+ const lean=.05*drive-.16*tension+.108*cross+.155*jab-.08*upper+.12*lance+.28*evade+.22*miss
  const surge=14*cross+2*jab-9*lance+14*upper+4*release-6*tension-9*miss-5*evade
- const whipX=(175-493)*unit*sweep
- const heave=2*tension+5*cross+8*jab-1*lance+6*evade+4*miss+17*upper-4*release-33*sweep-11*Math.sin(sweep*Math.PI)
- ctx.translate((surge+whipX)/unit,heave/unit)
+ const heave=2*tension+5*cross+8*jab-lance+6*evade+4*miss+17*upper-4*release
+ ctx.translate(surge/unit,heave/unit)
  joint(ctx,620,302,lean)
  const key=a.weight>.205?(a.form==='sweep'?'guard':a.form==='evade'?'lance':a.form==='miss'?'guard':a.form):brace>.36?'guard':''
  ctx.save()
  const wave=(n)=>Math.sin(phase-n)*(reduced?.24:1)
- const fold=sweep
  const angle=wave(.5)*.09-.035-.31*upper+.35*lance-.13*tension-.19*cross-.13*jab
  joint(ctx,620,302,-lean)
- if(fold>0){
-  // The fin passes toward the camera as it changes sides.
-  ctx.translate(620,302);ctx.scale(1,1-.48*Math.sin(Math.PI*fold));ctx.translate(-620,-302)
- }
- joint(ctx,620,302,mix(angle,-1.85,fold))
+ joint(ctx,620,302,angle)
  piece(ctx,r.tail)
- joint(ctx,335,399,mix(.206*wave(1.46)+.01+.34*upper+.16*jab-.33*lance,-1.85,fold))
+ joint(ctx,335,399,.206*wave(1.46)+.01+.34*upper+.16*jab-.33*lance)
  piece(ctx,r.stalk)
- joint(ctx,118,219,mix(.26*wave(2.58)-.031+.31*upper-.26*jab,-1.45,fold))
+ joint(ctx,118,219,.26*wave(2.58)-.031+.31*upper-.26*jab)
  piece(ctx,r.fin)
  ctx.restore()
  if(key&&key!=='cross'&&r.keys[key]){
   ctx.translate(620,302)
-  if(key==='guard'&&sweep>.12){
-   // The folded hip armor meets the rotating scales behind the waist.
-   ctx.save()
-   ctx.beginPath();ctx.moveTo(-800,-500);ctx.lineTo(450,-500);ctx.lineTo(450,280)
-   ctx.lineTo(74,134);ctx.lineTo(-71+52*sweep,41);ctx.lineTo(-106,2);ctx.lineTo(-480,-35);ctx.closePath()
-   ctx.clip();piece(ctx,r.keys[key]);ctx.restore()
-  }else{
    const pose=r.keys[key]
    if(pose.arm){
     const arm=pose.arm
@@ -1733,7 +1933,6 @@ function combatBody(ctx,r,a,drive,phase,unit){
     ctx.restore()
    }
    piece(ctx,pose)
-  }
  }else{
   ctx.save()
   joint(ctx,688,137,.075*wave(1.05)-.02+.08*brace)
@@ -1791,7 +1990,7 @@ function glideKnight(x,y,s,t,mode,pose){
  ctx.translate((m.e+m.a*targetX)*sx+panX,(m.f+m.d*targetY)*sy+panY)
  ctx.scale(sc*m.a,sy*unit*m.d);ctx.translate(-835,-240)
  if(pose?.dive)joint(ctx,708,242,pitch)
- combatBody(ctx,r,motion||{brace:0,weight:0,jab:0,upper:0,sweep:0,lance:0,evade:0,miss:0,release:0},drive,phase,unit)
+ combatBody(ctx,r,motion||{brace:0,weight:0,jab:0,upper:0,sweep:0,lance:0,evade:0,miss:0,release:0},drive,phase,unit,{t,x:targetX,y:targetY,line:belt,floor,trail})
  ctx.restore()
  if(!trail&&!reduced){
   for(let j=0;j<6;j++){
@@ -4000,8 +4199,8 @@ const seaStyles={
  cross:{lag:.044,span:.366,distance:118,lift:50,spin:-7},
  jab:{lag:.044,span:.337,distance:136,lift:27,spin:5},
  upper:{lag:.039,span:.462,distance:66,lift:90,spin:-8},
- sweep:{lag:.078,span:.42,distance:129,lift:69,spin:-12},
- twin:{lag:.066,span:.415,distance:97,lift:78,spin:-10},
+ sweep:{lag:.083,span:.42,distance:129,lift:69,spin:-12},
+ twin:{lag:.083,span:.415,distance:97,lift:78,spin:-10},
  lance:{lag:.041,span:.336,distance:173,lift:10,spin:10},
  break:{lag:.062,span:.39,distance:103,lift:102,spin:-14},
  evade:{lag:.075,span:.4,distance:95,lift:45,spin:6}
@@ -4030,11 +4229,7 @@ function seaStrike(e,dt,t,x,y,gap){
  g.save()
  g.globalAlpha=1-ramp(s,.47,1)
  if(form==='sweep'||form==='twin'){
-  const swing=ramp(dt,.018,.161)
-  const angle=mix(1.65,-1.2,swing)
-  tideSlice(x-41,y-10,49,angle-1,angle+1.28,9,col)
-  if(form==='twin')tideSlice(x-14,y,35,-angle-1.5,-angle+.9,7,pink)
-  star(x-41+48*Math.cos(angle),y-10+48*Math.sin(angle),3,white)
+  wakeSlice(e,t,x,y,gap,col)
  }else if(form==='upper'||form==='break'){
   const heavy=form==='break'
   const angle=mix(.98,-1.54,f)
@@ -4145,7 +4340,7 @@ function chase(t){
   g.restore()
  }
  runner(x,floor-rise,scale,t,walk,age,hero?.air,tier,seaKnight()?{scene:'chase',floor,gap}:null)
- if(trackView.lift>18&&age<.14&&!hero?.air){
+ if(trackView.lift>18&&age<.14&&!hero?.air&&!finAttack(hero?.form)){
   flashArc(x+10,floor-rise*.54,tier?gold:mint,17+rise*.26,.73,.69)
  }
  spitShots(t,lip,cast,floor,gap)
@@ -4194,10 +4389,12 @@ function chase(t){
    place(tx+fly*knock,y-lift*Math.sin(fly*2.65),1-fly*.56);g.globalAlpha=1-fly;g.rotate(fly*(rhythm?.spin??9))
    monster(e.kind,0,0,.95,t,true);g.restore()
   }
-  if(e.free&&!reduced&&a<.23)echoPaw(tx+31,y-13-70*smooth(a/.23),1.10,side,white)
+  if(e.free&&!reduced&&a<.23&&!(rhythm&&finAttack(e.form)))echoPaw(tx+31,y-13-70*smooth(a/.23),1.10,side,white)
   if(rhythm)seaStrike(e,a,t,tx,y,gap);else if(a<.24)flashArc(tx-12,y,e.free?gold:col,e.tail?38:26,e.air?-.66:.18,.84*(1-a/.24))
   if(!rhythm||reduced)boom(tx+6,y,u,e.tail||e.free?64:e.perfect?43:25,col)
-  else if(a<.31)boom(tx+7,y,clamp(a/.31),e.tail?38:e.perfect?25:16,col)
+  else if(finAttack(e.form)){
+   if(a>=rhythm.lag&&a<.31)boom(tx+5,y,clamp((a-rhythm.lag)/.23),29,col)
+  }else if(a<.31)boom(tx+7,y,clamp(a/.31),e.tail?38:e.perfect?25:16,col)
  }
  if(!reduced){
   for(let j=0;j<13;j++){
