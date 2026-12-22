@@ -1539,7 +1539,7 @@ function cutPart(image,X,Y,w,h,outline){
 }
 function rigSwimmer([story,swim,fight]){
  const part=(...a)=>cutPart(swim,...a)
- const chain={
+ const chain={keys:combatKeys(fight),
   fin:part(18,8,257,232,'M18 8H275V133L254 168 230 185 183 224 107 239 46 186 18 145Z'),
   stalk:part(86,193,282,240,'M86 220L124 193 146 218 257 329 313 366 363 382 340 433 94 430Z'),
   tail:part(263,254,400,185,'M263 310L404 299 498 282 576 263 624 258 661 274 616 359 568 411 457 439H317L315 380 263 362Z'),
@@ -1573,7 +1573,7 @@ function makePathForSong(route){
   if(prev)prev.end=Math.min(prev.end,n.t-Math.min(.19,(n.t-prev.t)*.9))
   steps.push({t:n.t,end:n.end,air:n.lane?1:0})
  }
- route.motion=steps
+ route.motion=steps;planCombat(route)
 }
 function flightAltitude(t,gap){
  const steps=trip?.motion
@@ -1594,41 +1594,194 @@ function flightAltitude(t,gap){
 }
 // A fast attack and a longer return. Evaluate the skeleton against music time,
 // including on a 120 Hz screen, without advancing the phase by frame count.
-function strikeMotion(t){
- let strike=0,duck=0,upper=0,recoil=0,heldUp=false,launch=0
- const events=trip?.events||[]
- for(let i=events.length-1;i>=0;i--){
-  const e=events[i],dt=t-e.t
-  if(dt<0||dt>.36)continue
-  const weight=smooth(dt/.042)*(1-smooth((dt-.076)/.205))
-  if(e.miss)recoil=Math.max(recoil,weight)
-  else if(e.great)duck=Math.max(duck,weight)
-  else{
-   strike=Math.max(strike,weight)
-   if(e.air)upper=Math.max(upper,weight)
-   launch=Math.max(launch,Math.sin(Math.PI*clamp(dt/.315)))
+// Each combat key uses its own complete two-arm pose. Match the belt to
+// the swimming skeleton so the tail follows through across changes of guard.
+function combatKeys(sheet){
+ const keys={}
+ function key(id,x,y,w,h,ox,oy,path){
+  const part=cutPart(sheet,x,y,w,h,path)
+  part.X-=ox;part.Y-=oy
+  keys[id]=part
+ }
+ key('guard',150,2,660,399,578,304,
+  'M150 3H808V384L533 399 483 351 497 308 402 278 424 252 380 251 326 296 221 297 219 176 150 199Z')
+ key('jab',1080,2,694,400,1464,309,
+  'M1080 3H1774V327L1403 400 1370 368 1395 323 1306 308 1252 296 1260 265 1199 310 1084 314 1084 202 1080 202Z')
+ key('upper',203,441,628,404,584,740,
+  'M204 441H831V840L519 843 491 786 516 757 435 757 440 713 380 778 204 778Z')
+ key('lance',1085,490,685,384,1467,791,
+  'M1086 490H1769V872H1445L1416 840 1456 812 1379 756 1269 746 1275 678 1182 610 1100 594Z')
+ // Separate the leading arms at the pauldron. Keep a small cuff overlap.
+ function shoulder(id,x,y,w,h,ox,oy,px,py,shape){
+  const limb=cutPart(sheet,x,y,w,h,shape)
+  limb.X-=ox;limb.Y-=oy
+  const pose=keys[id],ctx=pose.tex.getContext('2d')
+  ctx.save()
+  ctx.globalCompositeOperation='destination-out'
+  ctx.translate(-pose.X-ox+4,-pose.Y-oy)
+  ctx.fill(new Path2D(shape))
+  ctx.restore()
+  const lo=pose.half.getContext('2d')
+  lo.clearRect(0,0,pose.half.width,pose.half.height)
+  lo.imageSmoothingQuality='high'
+  lo.drawImage(pose.tex,0,0,pose.half.width,pose.half.height)
+  pose.arm={limb,x:px-ox,y:py-oy}
+ }
+ shoulder('jab',1582,145,192,85,1464,309,1598,200,'M1585 187L1613 174 1648 175 1682 146H1774V228L1606 216 1585 218Z')
+ shoulder('upper',671,443,172,155,584,740,699,571,'M675 566L703 550 714 519 754 448 837 444 835 547 725 597 687 586Z')
+ const pad=cutPart(sheet,562,126,113,86,'M570 155L603 134 648 129 674 173 665 206 642 197 628 166 593 159 564 163Z')
+ pad.X-=649;pad.Y-=181
+ keys.cross={pad,hand:keys.jab.arm}
+ return keys
+}
+function planCombat(q){
+ let lo=0,hi=0,prev=null
+ for(const n of q.playable){
+  if(!n.run)continue
+  n.form=n.lane?['upper','lance','upper','cross'][hi++%4]:['jab','sweep','cross','lance'][lo++%4]
+  if(prev&&prev.lane!==n.lane&&n.t-prev.t<.055)prev.form=n.form='twin'
+  prev=n
+ }
+}
+function contactForm(n,v,tail){
+ if(v===2)return 'miss'
+ if(v===1)return n.great?'evade':'jab'
+ if(tail)return 'break'
+ return n.form||'jab'
+}
+function combatMotion(t){
+ const a={brace:0,jab:0,cross:0,upper:0,sweep:0,lance:0,evade:0,miss:0,hold:0,twin:0,release:0,form:'',weight:0}
+ const steps=trip.motion
+ if(steps?.length){
+  let i=0,j=steps.length
+  while(i<j){let k=(i+j)>>1;if(steps[k].t<t)i=k+1;else j=k}
+  const next=steps[i],last=steps[i-1]
+  if(next)a.brace=ramp(t,next.t-.121,next.t-.021)
+  if(last)a.brace=Math.max(a.brace,1-ramp(t,last.t+.015,last.t+.1))
+ }
+ function push(form,k){
+  if(k<=0)return
+  if(form==='twin'){a.twin=Math.max(a.twin,k);form='sweep'}
+  if(form==='break'){a.release=Math.max(a.release,k);form='upper'}
+  a[form]=Math.max(k,a[form]||0)
+  if(k>=a.weight){a.weight=k;a.form=form}
+ }
+ for(const note of holds){
+  if(!note?.run)continue
+  const dt=Math.max(0,t-(note.strokeAt??note.t))
+  a.hold=ramp(dt,0,.065)*(1-ramp(t,note.end-.068,note.end))
+  const step=dt/.173,phase=step%1
+  a.brace=Math.max(a.brace,a.hold)
+  push(Math.floor(step)%2?'upper':'cross',a.hold*Math.sin(phase*Math.PI))
+ }
+ for(const e of trip.events){
+  const d=t-e.t
+  if(d<0||d>=.37)continue
+  const whip=e.form==='sweep'||e.form==='twin'
+  const heavy=e.form==='break'
+  const peak=whip?.094:heavy?.074:.052
+  const k=ramp(d,0,peak)*(1-ramp(d,peak+.033,whip?.315:heavy?.31:.228))
+  push(e.form,k)
+  if(!e.miss)a.brace=Math.max(a.brace,1-ramp(d,0,.09))
+ }
+ const force=a.cross+a.jab+a.upper+a.sweep+a.evade+a.lance+a.miss
+ if(force>1)for(const name of ['cross','jab','upper','sweep','evade','lance','miss'])a[name]/=force
+ return a
+}
+function combatBody(ctx,r,a,drive,phase,unit){
+ const {cross=0,jab,upper,sweep,lance,evade,miss,brace,hold,release}=a
+ const tension=brace*(1-a.weight)
+ // Rotate about the belt. Lead with the shoulder, then the hips, then the fin.
+ const lean=.05*drive-.16*tension+.108*cross+.155*jab-.08*upper-.48*sweep+.12*lance+.28*evade+.22*miss
+ const surge=14*cross+2*jab-9*lance+14*upper+4*release-6*tension-9*miss-5*evade
+ const whipX=(175-493)*unit*sweep
+ const heave=2*tension+5*cross+8*jab-1*lance+6*evade+4*miss+17*upper-4*release-33*sweep-11*Math.sin(sweep*Math.PI)
+ ctx.translate((surge+whipX)/unit,heave/unit)
+ joint(ctx,620,302,lean)
+ const key=a.weight>.205?(a.form==='sweep'?'guard':a.form==='evade'?'lance':a.form==='miss'?'guard':a.form):brace>.36?'guard':''
+ ctx.save()
+ const wave=(n)=>Math.sin(phase-n)*(reduced?.24:1)
+ const fold=sweep
+ const angle=wave(.5)*.09-.035-.31*upper+.35*lance-.13*tension-.19*cross-.13*jab
+ joint(ctx,620,302,-lean)
+ if(fold>0){
+  // The fin passes toward the camera as it changes sides.
+  ctx.translate(620,302);ctx.scale(1,1-.48*Math.sin(Math.PI*fold));ctx.translate(-620,-302)
+ }
+ joint(ctx,620,302,mix(angle,-1.85,fold))
+ piece(ctx,r.tail)
+ joint(ctx,335,399,mix(.206*wave(1.46)+.01+.34*upper+.16*jab-.33*lance,-1.85,fold))
+ piece(ctx,r.stalk)
+ joint(ctx,118,219,mix(.26*wave(2.58)-.031+.31*upper-.26*jab,-1.45,fold))
+ piece(ctx,r.fin)
+ ctx.restore()
+ if(key&&key!=='cross'&&r.keys[key]){
+  ctx.translate(620,302)
+  if(key==='guard'&&sweep>.12){
+   // The folded hip armor meets the rotating scales behind the waist.
+   ctx.save()
+   ctx.beginPath();ctx.moveTo(-800,-500);ctx.lineTo(450,-500);ctx.lineTo(450,280)
+   ctx.lineTo(74,134);ctx.lineTo(-71+52*sweep,41);ctx.lineTo(-106,2);ctx.lineTo(-480,-35);ctx.closePath()
+   ctx.clip();piece(ctx,r.keys[key]);ctx.restore()
+  }else{
+   const pose=r.keys[key]
+   if(pose.arm){
+    const arm=pose.arm
+    ctx.save()
+    joint(ctx,arm.x,arm.y,(key==='upper'?.96:.81)*(1-a.weight)-.1*a.weight)
+    piece(ctx,arm.limb)
+    ctx.restore()
+   }
+   piece(ctx,pose)
+  }
+ }else{
+  ctx.save()
+  joint(ctx,688,137,.075*wave(1.05)-.02+.08*brace)
+  piece(ctx,r.hair);ctx.restore()
+  ctx.save()
+  joint(ctx,680,209,.079*wave(1.2)-.3*brace)
+  if(key!=='cross')piece(ctx,r.sleeve)
+  ctx.restore()
+  ctx.save()
+  const shoulder=.09*wave(.32)-.32*brace
+  joint(ctx,760,237,shoulder)
+  piece(ctx,r.arm)
+  joint(ctx,796,283,-.25*brace-shoulder+.1*wave(1.8))
+  piece(ctx,r.glove);ctx.restore()
+  piece(ctx,r.body)
+  if(key==='cross'){
+   // This strike travels in front of the chest. The rear fist stays in guard.
+   const {hand,pad}=r.keys.cross
+   ctx.save()
+   ctx.translate(685,212)
+   ctx.rotate(1.57*(1-cross)+.041)
+   ctx.scale(1.11,1.11)
+   ctx.translate(-hand.x,-hand.y)
+   piece(ctx,hand.limb)
+   ctx.restore()
+   ctx.save()
+   ctx.translate(688,208)
+   piece(ctx,pad)
+   ctx.restore()
   }
  }
- if(holds?.some(n=>n?.run)&&events.length){
-  const dt=t-events.at(-1).t
-  if(dt>=0){heldUp=!!holds[2];strike=Math.max(strike,.95*smooth(dt/.046));if(heldUp)upper=Math.max(upper,strike)}
- }
- return {strike,duck,upper,recoil,launch}
 }
+
+
 function glideKnight(x,y,s,t,mode,pose){
  const r=tide.rig,ctx=screenInk
  const trail=pose?.scene==='trail',running=trail||pose?.scene==='chase'
- const {strike,duck,upper,recoil,launch}=running?strikeMotion(t):{strike:0,duck:0,upper:0,recoil:0,launch:0}
+ const motion=running?combatMotion(t):null
  const gap=pose?.gap||56,alt=running?flightAltitude(t,gap):0
  const m=g.getTransform(),sx=c.width/worldLayer.width*magnify,sy=c.height/worldLayer.height*magnify
  const belt=flightLine(),unit=Math.min((belt-13)/880,.167*s)
  const phase=t*(reduced?3.5:8.5),amount=reduced?.28:1
  const wave=(offset)=>amount*Math.sin(phase-offset)
- const drive=wave(0),pitch=drive*.038+.28*recoil+.21*duck-.12*upper-.16*(pose?.dive||0)
+ const drive=wave(0),pitch=drive*.038-.16*(pose?.dive||0)
  const floor=pose?.floor??y
  const base=floor-Math.max(alt,floor-y)-6-2.3*drive
- const targetX=x+37-10+4*strike+2.8*launch-5*recoil-3*duck
- const targetY=base-(154+70*(pose?.dive||0))*unit+unit*(28*duck-24*upper)
+ const targetX=x+27
+ const targetY=base-(154+70*(pose?.dive||0))*unit
  const sc=sx*unit
  startActorPass()
  ctx.save()
@@ -1637,34 +1790,8 @@ function glideKnight(x,y,s,t,mode,pose){
  ctx.imageSmoothingQuality='low'
  ctx.translate((m.e+m.a*targetX)*sx+panX,(m.f+m.d*targetY)*sy+panY)
  ctx.scale(sc*m.a,sy*unit*m.d);ctx.translate(-835,-240)
- joint(ctx,708,242,pitch)
- // The wave propagates from the pelvis down the tail and reaches the fluke last.
- ctx.save()
- joint(ctx,620,302,-pitch*.86+.085*wave(.5)-.03)
- piece(ctx,r.tail)
- joint(ctx,335,399,.207*wave(1.46)+.012)
- piece(ctx,r.stalk)
- joint(ctx,118,219,.245*wave(2.58)-.035)
- piece(ctx,r.fin)
- ctx.restore()
- ctx.save()
- joint(ctx,688,137,.075*wave(1.05)-.02+.065*launch)
- piece(ctx,r.hair)
- ctx.restore()
- ctx.save()
- joint(ctx,680,209,.079*wave(1.2)+.12*strike-.16*duck)
- piece(ctx,r.sleeve)
- ctx.restore()
- // Rotate upper arm and gauntlet independently. At full extension the distal
- // joint lands on the timing marker. Recoil bends the elbow first.
- ctx.save()
- const shoulder=.09*wave(.32)-.96*strike-.22*upper+.38*recoil
- joint(ctx,760,237,shoulder)
- piece(ctx,r.arm)
- joint(ctx,796,283,1.147*strike-.24*upper-shoulder+.1*wave(1.8))
- piece(ctx,r.glove)
- ctx.restore()
- piece(ctx,r.body)
+ if(pose?.dive)joint(ctx,708,242,pitch)
+ combatBody(ctx,r,motion||{brace:0,weight:0,jab:0,upper:0,sweep:0,lance:0,evade:0,miss:0,release:0},drive,phase,unit)
  ctx.restore()
  if(!trail&&!reduced){
   for(let j=0;j<6;j++){
@@ -2312,7 +2439,7 @@ function battleHit(n,v,t,tail=false){
  if(!n.run||!trip)return
  const great=v===1&&n.great,perfect=v===0,miss=v===2
  const act=miss?'miss':great?'dodge':!perfect?'punch':tail?'burst':n.lane?'upper':['kick','punch','cut'][combo%3]
- let event={t,act,air:!!n.lane,kind:n.kind,perfect,great,miss,tail,boss:n.boss,free:n.free}
+ let event={t,act,form:activePilot.id==='lamia'?contactForm(n,v,tail):null,air:!!n.lane,kind:n.kind,perfect,great,miss,tail,boss:n.boss,free:n.free}
  trip.events.push(event)
  if(trip.events.length>16)trip.events.shift()
  if(n.boss&&!miss){
@@ -3868,6 +3995,89 @@ function armorField(x,y,s,t,armor,front){
 }
 
 
+// Timing and trajectory of the enemy are separate from score judgement.
+const seaStyles={
+ cross:{lag:.044,span:.366,distance:118,lift:50,spin:-7},
+ jab:{lag:.044,span:.337,distance:136,lift:27,spin:5},
+ upper:{lag:.039,span:.462,distance:66,lift:90,spin:-8},
+ sweep:{lag:.078,span:.42,distance:129,lift:69,spin:-12},
+ twin:{lag:.066,span:.415,distance:97,lift:78,spin:-10},
+ lance:{lag:.041,span:.336,distance:173,lift:10,spin:10},
+ break:{lag:.062,span:.39,distance:103,lift:102,spin:-14},
+ evade:{lag:.075,span:.4,distance:95,lift:45,spin:6}
+}
+function strikeStyle(e){return seaStyles[e.form]}
+// A tapered crescent, drawn in stage coordinates to match the monster outlines.
+function tideSlice(x,y,r,start,end,w,col){
+ g.save();g.translate(x,y)
+ for(let i=0;i<3;i++){
+  const thick=[w*1.4,w,w*.41][i],radius=r+[1,0,-1][i]
+  g.fillStyle=['#5e4fc9',col,'#f7ffff'][i]
+  g.beginPath()
+  g.arc(0,0,radius,start,end)
+  for(let j=24;j>=0;j--){
+   const u=j/24,a=mix(start,end,u),k=radius-thick*Math.sin(Math.PI*u)
+   g.lineTo(k*Math.cos(a),k*Math.sin(a))
+  }
+  g.closePath();g.fill()
+ }
+ g.restore()
+}
+function seaStrike(e,dt,t,x,y,gap){
+ if(reduced||dt<0||dt>.32)return
+ const form=e.form,s=clamp(dt/.29),f=1-(1-s)**3
+ const col=e.free?gold:e.air?'#bec0ff':'#71fcff'
+ g.save()
+ g.globalAlpha=1-ramp(s,.47,1)
+ if(form==='sweep'||form==='twin'){
+  const swing=ramp(dt,.018,.161)
+  const angle=mix(1.65,-1.2,swing)
+  tideSlice(x-41,y-10,49,angle-1,angle+1.28,9,col)
+  if(form==='twin')tideSlice(x-14,y,35,-angle-1.5,-angle+.9,7,pink)
+  star(x-41+48*Math.cos(angle),y-10+48*Math.sin(angle),3,white)
+ }else if(form==='upper'||form==='break'){
+  const heavy=form==='break'
+  const angle=mix(.98,-1.54,f)
+  tideSlice(x-22,y,34+f*11,angle-1,angle+1.42,heavy?12:8,col)
+  if(heavy){
+   for(let i=-1;i<=1;i++){
+    const j=x+9+i*13
+    const h=(1-Math.abs(i)*.35)*Math.sin(Math.PI*s)*57
+    poly(i?mint:white,j-5,y+8,j+1,y-h,j+7,y+7)
+    star(j+1,y-h,3,ice)
+   }
+  }
+ }else if(form==='cross'){
+  const angle=mix(1.1,-.88,f)
+  tideSlice(x-16,y-13,35,angle-1.3,angle+1.28,7,'#cca6ff')
+  star(x+16,y-12+angle*20,4,white)
+ }else if(form==='lance'){
+  // A forked bow wave ahead of the diving shoulder.
+  const end=x+13+f*31
+  for(const i of [-1,1]){
+   poly('#4379dd',x-10,y+i*15,end,y,x-10,y+i*4)
+   poly(col,x-9,y+i*13,end,y,x-12,y+i*9)
+   line(x-7,y+11*i,end,y,white)
+  }
+  star(end,y,5,white)
+ }else if(form==='evade'){
+  for(let j=0;j<2;j++)tideSlice(x-5,y,17+f*11,f*4+Math.PI*j,f*4+Math.PI*j+2,5,ice)
+ }else{
+  const tip=x+f*35
+  poly(col,x-6,y-6,tip,y,x-7,y+6)
+  line(x-7,y,tip,y,white)
+  for(const i of [-1,1])line(x-2,y+i*6,tip-11,y+i*11,ice)
+ }
+ g.restore()
+}
+function whirlpool(x,y,t,n){
+ const d=t-(n.strokeAt??n.t),u=d/.173
+ for(let i=0;i<2;i++){
+  const angle=i*Math.PI+u*2.8
+  tideSlice(x,y,19+2*Math.sin(u*5),angle,angle+2.31,5,i?mint:ice)
+ }
+}
+
 function chase(t){
  const q=trip,progress=clamp((t-q.road)/(q.fight-q.road))
  const zone=Math.min(4,Math.floor(progress*4)),fight=zone===4
@@ -3952,7 +4162,7 @@ function chase(t){
    box(b,y-8,w,16,dark);box(b,y-6,w,12,col);box(b,y-3,w,6,n.holding?white:violet)
    for(let u=end-13;u>b;u-=12){line(u,y-3,u-3,y,white);line(u-3,y,u,y+3,white)}
    box(end-2,y-9,4,18,white)
-   if(n.holding)star(tx,y,11,white)
+   if(n.holding){star(tx,y,11,white);if(seaKnight()&&!reduced)whirlpool(tx,y,t,n)}
   }
   if(n.free)ring(b,y,19,gold,2)
   if(n.boss)bossShot(n,b,y,t)
@@ -3966,7 +4176,8 @@ function chase(t){
    if(!reduced)box(0,0,W,H,'rgba(228,15,49,'+decay(a,.19)*.21+')')
    continue
   }
-  const fly=smooth((a-.038)/.45)
+  const rhythm=seaKnight()?strikeStyle(e):null
+  const fly=smooth((a-(rhythm?.lag??.038))/(rhythm?.span??.45))
   if(e.great&&!reduced&&a<.24){
    for(let i=0;i<4;i++)box(x-45,y+i*6-12,28+u*40,1,'#9de4ff')
   }
@@ -3979,12 +4190,14 @@ function chase(t){
     }
    }else if(!reduced)comicBurst(dx,dy,49*decay(a-.48,.11),col,9,a*3)
   }else if(!reduced&&fly<1){
-   place(tx+fly*124,y-68*Math.sin(fly*2.65),1-fly*.56);g.globalAlpha=1-fly;g.rotate(fly*9)
+   const knock=rhythm?.distance??124,lift=rhythm?.lift??68
+   place(tx+fly*knock,y-lift*Math.sin(fly*2.65),1-fly*.56);g.globalAlpha=1-fly;g.rotate(fly*(rhythm?.spin??9))
    monster(e.kind,0,0,.95,t,true);g.restore()
   }
   if(e.free&&!reduced&&a<.23)echoPaw(tx+31,y-13-70*smooth(a/.23),1.10,side,white)
-  if(a<.24)flashArc(tx-12,y,e.free?gold:col,e.tail?38:26,e.air?-.66:.18,.84*(1-a/.24))
-  boom(tx+6,y,u,e.tail||e.free?64:e.perfect?43:25,col)
+  if(rhythm)seaStrike(e,a,t,tx,y,gap);else if(a<.24)flashArc(tx-12,y,e.free?gold:col,e.tail?38:26,e.air?-.66:.18,.84*(1-a/.24))
+  if(!rhythm||reduced)boom(tx+6,y,u,e.tail||e.free?64:e.perfect?43:25,col)
+  else if(a<.31)boom(tx+7,y,clamp(a/.31),e.tail?38:e.perfect?25:16,col)
  }
  if(!reduced){
   for(let j=0;j<13;j++){
@@ -4067,7 +4280,7 @@ function press(n,t){
  if(!demo)errors.push(Math.round(1000*(t-n.t)))
  n.grade=Math.abs(n.t-t)<=.075?0:1
  n.great=n.run&&n.grade===1&&Math.abs(n.t-t)<=.115
- if(n.end>n.t){n.holding=true;holds[n.lane]=n;sparks(n.lane,t);playHit(n.lane,1)}
+ if(n.end>n.t){n.holding=true;n.strokeAt=t;holds[n.lane]=n;sparks(n.lane,t);playHit(n.lane,1)}
  else judge(n,n.grade,t)
 }
 function hit(l){
