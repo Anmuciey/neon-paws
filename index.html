@@ -98,13 +98,29 @@ body{height:100vh;height:100dvh;margin:0}
 #expand{position:absolute;z-index:4;right:max(2%,env(safe-area-inset-right));top:2.5%;background:#271948ed;color:#fff2cb;box-shadow:0 0 0 2px #ffcc87;padding:.5em .9em;min-height:34px;font-size:clamp(13px,1.5cqw,20px)}
 #expand:before{content:"⛶";margin-right:.35em}
 #lib:not([hidden])~#expand{display:none}
-#grip{position:absolute;inset:0;pointer-events:none}
-#grip>div{display:flex;position:absolute;bottom:max(5%,env(safe-area-inset-bottom));gap:clamp(8px,2.2dvh,14px);width:min(57dvh,calc(28% - 12px - max(env(safe-area-inset-left),env(safe-area-inset-right))));height:clamp(54px,21dvh,124px)}
-#grip>div:first-child{left:max(2.2%,env(safe-area-inset-left))}
-#grip>div:last-child{right:max(2.2%,env(safe-area-inset-right))}
-#grip button{flex:1;min-width:0;background:var(--key);color:#221638;box-shadow:inset 0 4px #ffffff88,inset 0 -7px #140d3840,0 5px #18102e,0 0 0 3px #18102e;font:bold clamp(22px,8dvh,48px) monospace;touch-action:none;pointer-events:auto;padding:0 0 3px;letter-spacing:0;position:relative;filter:none;transform:none}
-#grip button:after{content:"";position:absolute;width:17%;height:3px;bottom:17%;left:41.5%;background:#291b464d}
-#grip button.down{background:#fff8e4;transform:translateY(3px);box-shadow:inset 0 -5px var(--key),0 0 0 3px var(--key),0 0 22px var(--key)}
+/* One uninterrupted touch surface, with the guide line immediately above it. */
+#grip{position:absolute;inset:auto 0 0;height:var(--key-height);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#120f28}
+#grip button{
+ position:relative;isolation:isolate;min-width:0;min-height:0;padding:0 0 max(4px,env(safe-area-inset-bottom));
+ color:#201739;background:var(--key);border:solid #191333;border-width:0 2px 3px;
+ box-shadow:inset 0 4px #fff9,inset 0 -7px #1a0d493f,inset 0 -9px #fff5;
+ font:900 clamp(24px,min(8.5dvh,7.5cqw),52px)/1 Consolas,monospace;
+ letter-spacing:0;text-shadow:0 2px #fff7;touch-action:none;-webkit-tap-highlight-color:transparent;
+ filter:none;transform:none;overflow:hidden
+}
+#grip button::before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(115deg,#fff3 0 13%,transparent 13% 16%,#fff3 16% 19%,transparent 19% 80%,#27144210 80%),
+ linear-gradient(#ffffff32 0 45%,transparent 45% 100%)
+}
+#grip button::after{
+ content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:max(18%,calc(env(safe-area-inset-bottom) + 3px));
+ width:7%;height:3px;background:#27134455;box-shadow:calc(-2.4cqw) 0 #27134455,2.4cqw 0 #27134455
+}
+#grip button.down{background:#fffbe4;box-shadow:inset 0 6px var(--key),inset 0 -5px var(--key),inset 0 0 20px var(--key);text-shadow:0 3px var(--key)}
+#grip button.down::after{background:var(--key);box-shadow:-2.4cqw 0 var(--key),2.4cqw 0 var(--key)}
+#grip button.down::before{background:linear-gradient(0deg,var(--key),transparent 46%)}
+
 main.wide{width:100vw;height:100vh;height:100dvh;aspect-ratio:auto}
 main.grip #pause{top:3%;right:max(2%,env(safe-area-inset-right));background:#24173eee;box-shadow:0 0 0 2px #ffcd83;color:#fff2c7;padding:.25em;min-width:40px;min-height:34px;font-size:17px}
 main.grip #shake{left:max(3%,env(safe-area-inset-left))}
@@ -135,22 +151,14 @@ main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
 #menu #dual{background:#72ffea;color:#211337;box-shadow:inset 0 .18em #b6fff4,0 .28em #3496ae}
 #menu #dual:active{background:white}
 #menu[inert] #launch button{opacity:.8}
-#grip .handName{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);padding:3px 9px;font-size:clamp(10px,3dvh,15px);color:#fff2c7;background:#1a103be0;white-space:nowrap;display:none}
-#grip.hints .handName{display:block}
 @media(max-aspect-ratio:1/1){
  #menu #launch button{font-size:clamp(16px,4.8cqw,24px)}
- #grip>div{width:43.8%;height:clamp(45px,16.5cqw,88px);bottom:3.8cqw;gap:2cqw}
- #grip>div:first-child{left:2.5%}
- #grip>div:last-child{right:2.5%}
- #grip button{font-size:clamp(23px,6.7cqw,35px)}
- #grip .handName{font-size:12px}
 }
 @media(max-height:420px) and (orientation:landscape){
  main #menu #launch button{font-size:clamp(12px,4.3dvh,18px);padding:.34em .1em}
 }
 @media(max-aspect-ratio:1/1) and (min-aspect-ratio:7/10){
  #menu #launch button{font-size:clamp(14px,3vh,25px);padding:.3em}
- #grip>div{height:11.5cqw;bottom:2.5cqw}
 }
 #editTime{position:absolute;left:2%;top:2%;color:#83ffe9;background:#291946;box-shadow:0 2px #a86fa6;padding:.58em;font-size:clamp(12px,1.3cqw,17px)}
 #menu[hidden]~#editTime,#lib:not([hidden])~#editTime{display:none}
@@ -209,7 +217,7 @@ main.grip #menu #thumbHint{color:#89fff0;letter-spacing:0}
 <input hidden id=files type=file multiple accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4">
 <div id=list></div><label><input type=checkbox id=save>在此浏览器保存新导入的歌曲（仅本机）</label>
 <div id=status>点曲名选歌 · 可多选 MP3、WAV、M4A 等</div></section>
-<div id=grip hidden><div><span class=handName>左手</span><button aria-label="左手 D">D</button><button aria-label="左手 F">F</button></div><div><span class=handName>右手</span><button aria-label="右手 J">J</button><button aria-label="右手 K">K</button></div></div>
+<div id=grip hidden><button aria-label="左手 D">D</button><button aria-label="左手 F">F</button><button aria-label="右手 J">J</button><button aria-label="右手 K">K</button></div>
 <button id=editTime>节拍校准</button>
 <section hidden id=tune><button id=mapSwitch></button>
 <div>音块先到线就加时间，音乐先响就减时间。</div>
@@ -229,7 +237,7 @@ let W,H,mobile,state='menu',hard=false,ac,out,start,beat=.48,notes,combo,max,cou
 const ink='#20163e',mint='#72ffea',pink='#ff80b4',gold='#ffda83',white='#fff6de',colors=[mint,pink,gold,'#b49aff']
 const screenRoot=$('main'),padBar=$('#grip'),padKeys=[...padBar.querySelectorAll('button')],expand=$('#expand')
 const touchDisplay=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0
-let grip=false,wide=false,manualDual=false
+let grip=false,wide=false,manualDual=false,padHeight=0
 const dual=$('#dual')
 function fullscreenState(){
  const active=document.fullscreenElement||document.webkitFullscreenElement
@@ -253,7 +261,7 @@ function layoutControls(){
  wide=grip&&state!=='menu'&&state!=='loading'&&innerWidth/innerHeight>=1.74
  screenRoot.classList.toggle('grip',grip)
  screenRoot.classList.toggle('wide',wide)
- padBar.hidden=!(grip||manualDual)||state!=='play'
+ padBar.hidden=!(grip||manualDual)||state!=='play'||phaseOf(ac.currentTime-start)>=2
  fullscreenState()
 }
 function resize(){
@@ -263,6 +271,8 @@ function resize(){
  mobile=r<=1
  W=worldLayer.width=mobile?Math.max(360,Math.round(510*r)):wide?Math.round(270*r):480
  H=worldLayer.height=Math.round(W/r)
+ padHeight=Math.round(mobile?Math.min(H*.194,W*.278):H*.225)
+ padBar.style.setProperty('--key-height',100*padHeight/H+'%')
  resizeType()
  if(before!==undefined&&before!==mobile&&state==='play'){
   held.clear();fingers.clear();dialog(false)
@@ -753,7 +763,7 @@ function scene(t,H){
 let home=state==='menu'||state==='loading',pulse=home?.55+.45*Math.cos(t*6.283/beat):feedback&&feedback.v!==2?Math.max(0,1-(t-feedback.t)*5):0
 
 let sky=g.createLinearGradient(0,0,0,H*.8);['#241953','#61448e','#da679b','#ff987d','#ffce89'].forEach((v,i)=>sky.addColorStop(i/4,v));box(0,0,W,H,sky)
-let seed=423,r=()=>((seed=seed*16807%2147483647)/2147483647),floor=Math.floor(mobile&&home?lobbyFloor:grip&&!home?178:H*.77),sun=mobile?W*(home?.39:.535):W*.63,sy=floor-64
+let seed=423,r=()=>((seed=seed*16807%2147483647)/2147483647),floor=Math.floor(mobile&&home?lobbyFloor:grip&&!home?126:H*.77),sun=mobile?W*(home?.39:.535):W*.63,sy=floor-64
 for(let i=0;i<80;i++){let x=r()*W,y=r()*H*.45;box(x,y,1,1,white);if(Math.sin(t*2+i)>.96){box(x-2,y,5,1,white);box(x,y-2,1,5,white)}}
 if(stage===4)vineyard(t,floor,r,H);else if(stage===1||stage===3)landscape(t,floor,r,H);else{for(let y=-42;y<=42;y++){let dx=Math.sqrt(1764-y*y);if(y<7||y%6>1)box(sun-dx,sy+y,2*dx,1,y<0?'#fff1ae':gold)}
 for(let i=0;i<23;i++){let x=(r()*(W+100)+t*3)%(W+100)-100,y=sy+r()*62-46;box(x,y,r()*66+15,2,'#ffb494');box(x+10,y-2,r()*32,2,'#ffb494')}
@@ -768,13 +778,14 @@ if(!home&&warning(t)){
  intrusion(t,H,floor);return
 }
 if(!home){concert(t,floor,H);if(tier>=2)rushSky(t,H,floor)}
-let x=mobile?(home?(lobbyFloor<310?277:242):263):(grip&&!home?W-(W-176)/4:W*(home?.814:.844)),s=mobile?(home?Math.max(3,Math.min(7,Math.floor((lobbyFloor<310?Math.min(126,lobbyFloor-28):lobbyFloor-152)/24))):4):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
+let x=mobile?(home?(lobbyFloor<310?277:242):263):(grip&&!home?W*.876:W*(home?.814:.844)),s=mobile?(home?Math.max(3,Math.min(7,Math.floor((lobbyFloor<310?Math.min(126,lobbyFloor-28):lobbyFloor-152)/24))):4):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
+if(grip&&!home){g.save();g.translate(x,floor);g.scale(.74,.74);g.translate(-x,-floor)}
 for(let i=0;i<31;i++){let a=x+5*s+i,b=floor-10-(i/31)**3*(20+8*Math.sin(t*4));box(a,b,11,12,ink);box(a+2,b+2,7,8,'#e0b7cc')}
 if(!home&&tier>=2)wings(x,y+bob,t)
 cat.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!=' ')box(x+(i-11)*s,y+j*s+(j<17?bob:0),s,s+(j==16?3:0),{'#':j==11&&t%4<.12?white:ink,w:white,p:pink,m:mint,s:'#e0b7cc'}[v])}))
 for(let i=0;i<3;i++){let a=x-54+i*48,b=y-7-12*(i%2)+Math.sin(t*4+i)*4;box(a,b,6,4,ink);box(a+4,b-9,2,10,ink);box(a+5,b-9,5,3,ink);box(a+1,b,4,3,mint)}
 deck(x,floor-6,t,home?pulse:energy)
-if(!home){mascot(x,y+bob,s,t,pulse);crowd(t,grip?H-57:H)}
+if(!home){mascot(x,y+bob,s,t,pulse);if(grip)g.restore();crowd(t,grip?H-57:H)}
 
 if(home){
 lobbyPilot(t,floor,pulse)
@@ -1033,7 +1044,7 @@ window.addEventListener('pointerdown',e=>{
  const rect=screenRoot.getBoundingClientRect()
  const u=(e.clientX-rect.left)/rect.width,v=(e.clientY-rect.top)/rect.height
  const pad=padKeys.indexOf(e.target.closest?.('#grip button'))
- const lane=pad>=0?pad:Math.floor((u-.5)*W/width()*4+2)
+ const lane=pad>=0?pad:touchLane(e,t)
  if(!freeTap(t,lane))return
  e.preventDefault();e.stopImmediatePropagation()
  if(!reduced){tapsFX.push({u:clamp(u),v:clamp(v),t});if(tapsFX.length>12)tapsFX.shift()}
@@ -3169,6 +3180,22 @@ function jetCurve(out,x1,y1,x2,y2,x,y){
  }
 }
 // The core, flames and loose embers all travel along the same centerline.
+// The same pixel discs recur hundreds of times in a volley. Draw each once.
+const fireDots=new Map()
+function fireDot(x,y,r,color){
+ const key=color+r
+ let tile=fireDots.get(key)
+ if(!tile){
+  tile=document.createElement('canvas');tile.width=tile.height=2*r+1
+  const ctx=tile.getContext('2d');ctx.fillStyle=color
+  for(let i=-r;i<=r;i++){
+   const h=Math.round(Math.sqrt(r*r-i*i))
+   ctx.fillRect(r-h,r+i,2*h+1,1)
+  }
+  fireDots.set(key,tile)
+ }
+ g.drawImage(tile,Math.round(x)-r,Math.round(y)-r)
+}
 function fireStream(path,lo,hi,r,t,seed,heat=1){
  if(hi<=lo)return
  const p=path(lo),end=path(hi)
@@ -3188,7 +3215,7 @@ function fireStream(path,lo,hi,r,t,seed,heat=1){
    const [x,y,w,u]=points[j]
    const r=Math.max(1,Math.round(w*factor))
    if(factor<.3&&Math.sin(43*u-time*1.35)<-.44)continue
-   disc(x,y,r,color)
+   fireDot(x,y,r,color)
   }
  }
  if(!reduced)for(let i=0;i<13;i++){
@@ -3287,7 +3314,8 @@ function deckFlame(t,p){
  const {lip,floor,rx,time,duration,s,late}=p
  if(time<0||time>duration+.33)return
  const u=clamp(time/duration),v=clamp(time/Math.min(.24,duration*.43))
- const ex=rx-(mobile?62:56)+(late?1:-1)*Math.sin((u-.5)*2.55)*(mobile?17:12)
+ const road=grip?dualRoad(t):null
+ const ex=road?road.X(4,clamp((floor-4-road.top)/road.span)):rx-(mobile?62:56)+(late?1:-1)*Math.sin((u-.5)*2.55)*(mobile?17:12)
  const ey=floor-3
  const path=jetCurve(lip,lip.x-17,lip.y+24,ex+4,ey-27,ex,ey)
  fireStream(path,ramp(time,duration-.09,duration+.12),v,15*s,t,2)
@@ -3305,15 +3333,15 @@ function deckFlame(t,p){
  }
  g.restore()
 }
-function entryCurve(lip,a,top,k){
+function entryCurve(lip,a,top,k,endX=a){
  if(!mobile)return jetCurve(lip,lip.x-38,lip.y-27,a,top-36,a,top)
  // Cross under the statistics and clear the DJ before fanning out to either side.
  const bend={x:mix(184*k,a,.15),y:top-50},tangent=(a-bend.x)*.23
  const rise=jetCurve(lip,lip.x-38*k,lip.y+30*k,bend.x-tangent,bend.y-22,bend.x,bend.y)
- const turn=jetCurve(bend,bend.x+tangent,bend.y+22,a,top-32,a,top)
+ const turn=jetCurve(bend,bend.x+tangent,bend.y+22,endX,top-32,a,top)
  return u=>u<.48?rise(u/.48):turn((u-.48)/.52)
 }
-function gateFire(t,x,d,top){
+function gateFire(t,x,d,top,road=null){
  const q=trip,p=q.beast
  if(!p)return
  const k=mobile?W/360:1,lip={x:p.lip.x*k,y:p.lip.y*k}
@@ -3321,15 +3349,18 @@ function gateFire(t,x,d,top){
   if(t<n.launch)break
   if(t>Math.max(n.close+.15,n.stop+n.flight)||n.done)continue
   const a=x+d*(n.lane+.5),r=n.magma?12:n.end>n.t?10:n.split?6:7
-  const path=entryCurve(lip,a,top,k)
+  // Enter the distant gate along its slope. Flight and falling share the same head.
+  const bend=road?road.X(n.lane+.5,-22/road.span):a
+  const path=road&&!mobile?jetCurve(lip,lip.x-42,lip.y-32,bend,top-22,a,top):entryCurve(lip,a,top,k,bend)
+  const size=road ? .68*roadSize(road.span) : 1
   const front=clamp((t-n.launch)/n.flight),back=clamp((t-n.stop)/n.flight)
-  if(front>back)fireStream(path,back,front,r,t,n.lane)
+  if(front>back)fireStream(path,back,front,r*size,t,n.lane)
   if(t<n.gate){
    const [cx,cy]=path(front),[bx,by]=path(Math.max(0,front-.02))
-   place(cx,cy,.31+.69*front)
+   place(cx,cy,(.31+.69*front)*size)
    const angle=Math.atan2(cy-by,cx-bx)-Math.PI/2
    g.rotate(Math.atan2(Math.sin(angle),Math.cos(angle))*(1-ramp(front,.88,1)))
-   dragonNote(-d/2,0,d,n,t,true);g.restore()
+   dragonNote(road?-22:-d/2,0,road?44:d,n,t,true);g.restore()
   }else{
    const u=clamp((t-n.close)/.15)
    if(u<1){
@@ -3358,8 +3389,8 @@ function dragonAudio(t){
 }
 function intrusion(t,h,floor){
  let q=trip,pre=clamp((t-q.warn)/(q.show-q.warn)),live=t>=q.show,panic=t>=q.show-.22
- let a=clamp((t-q.show)/(q.take-q.show)),rx=mobile?263:grip?W-(W-176)/4:W*.844
- let cx=rx,cy=floor-45,sc=mobile?3.22:3.35
+ let a=clamp((t-q.show)/(q.take-q.show)),rx=mobile?263:grip?W*.876:W*.844
+ let cx=rx,cy=floor-(grip?32:45),sc=mobile?3.22:grip?2.7:3.35
  const awake=ramp(pre,.30,.62),darken=ramp(pre,0,.33)
  let fail=!reduced&&!live&&pre>.12&&pre<.59&&(Math.floor(t*23)%6<2)
  if(!live&&pre<.45&&!fail)concert(t,floor,h)
@@ -3584,7 +3615,9 @@ function boom(x,y,u,size,col){
 // Sixteen beats. The camera follows the headphones; the four strips become the road.
 function railCollapse(t,u,floor){
  const mobileTop=mobile?Math.round(Math.min(282,Math.max(184*W/360,H*.345)))+38:0
- let d=width()/4
+ const road=grip||manualDual?dualRoad(t):null
+ const stageTransform=road?g.getTransform():null
+ let d=road?W/4:width()/4
  for(let l=0;l<4;l++){
   const color=colors[l],k=ramp(u, .16+.042*l,.77+.043*l),rotate=k*Math.PI/2
   let z=(1-k)*d+7*k,x=mix(W/2+(l-1.5)*d,W/2,k),y=mix((H+mobileTop)/2,floor+4+l*7,k)
@@ -3593,6 +3626,27 @@ function railCollapse(t,u,floor){
   for(let j=0;j<12;j++){
    let r=clamp(Math.sin(Math.PI*k)),offset=(reduced?0:r)*(Math.sin(j*17+l*31)*11-10)
    const shift=(j-5.5)*len/12,dist=shift*(1+r*.57)
+   if(road){
+    const p=(j+.5)/12,h=road.span/12
+    const xx=road.X(l+.5,p),yy=road.Y(p)
+    const rr=1-k
+    const targetX=W/2-(j-5.5)*W/12,targetY=floor+4+l*7
+    g.save();g.setTransform(stageTransform)
+    g.translate(mix(xx,targetX,k)+offset,mix(yy,targetY,k))
+    const slant=(road.X(l+.5,1)-road.X(l+.5,0))/road.span
+    g.rotate(rotate);g.transform(1,0,slant*rr,1,0,0)
+    const a=mix(road.scale(p)/4,7,k),b=mix(h,W/12,k)
+    roadQuad(l%2?'#191637':'#221d42',-a/2+rr*(W-road.far)/192,a/2-rr*(W-road.far)/192,-b/2-1,-a/2-rr*(W-road.far)/192,a/2+rr*(W-road.far)/192,b/2+1)
+    const bevel=rr*(W-road.far)/192
+    roadQuad(color,-a/2+bevel,-a/2+bevel+2,-b/2,-a/2-bevel,-a/2-bevel+2,b/2)
+    if(!reduced&&r>.12){
+     g.rotate(.28*Math.sin(j*8+l)*r)
+     for(let m=0;m<3;m++)box(Math.sin(j*6+m)*r*32,-b*.5+Math.cos(l+m)*r*27,3,3,m?color:white)
+    }
+    if(r>.2)star(0,0,2,white)
+    g.restore()
+    continue
+   }
    place(offset,dist,1)
    g.rotate((reduced?0:r)*.24*Math.sin(j*8+l))
    const h=len/12+1
@@ -3611,8 +3665,8 @@ function railCollapse(t,u,floor){
   g.restore()
  }
  if(u<.19){
-  let y=H-(mobile?(manualDual?Math.max(104,W*.232):94):42)
-  box((W-width())/2,y-1,width(),3,white)
+  let y=grip||manualDual?H-padHeight-judgeGap():H-(mobile?94:42)
+  box(W/2-2*d,y-1,4*d,3,white)
   for(let j=0;j<4;j++)star(W/2+(j-1.5)*d,y,4,colors[j])
  }
  if(u>.72){
@@ -3680,10 +3734,10 @@ function capture(t){
  const q=trip,u=clamp((t-q.take)/(q.road-q.take)),s=mobile?Math.min(1.1,W/360):1
  const floor=Math.round(mobile?H*.675:H-71),rise=ramp(u,.25,.455),zoom=ramp(u,.35,.565)*(1-ramp(u,.78,.968))
  const skyLift=ramp(u,0,.23),dash=ramp(u,.875,1)
- let sx=mobile?W*.73:grip?W-(W-176)/4:W*.844
- let sy=mobile?Math.min(282,Math.max(184*W/360,H*.345))*.77:grip?178:H*.77
+ let sx=mobile?W*.73:grip?W*.876:W*.844
+ let sy=mobile?Math.min(282,Math.max(184*W/360,H*.345))*.77:grip?126:H*.77
  const cx=mix(sx,W*(mobile?.58:.69),skyLift)
- const cy=mix(sy-38,floor-53,skyLift)
+ const cy=mix(sy-(grip?26:38),floor-53,skyLift)
  const bd=clamp((u-.125)*6),caught=ramp(u,.175,.25)
  const tremor=reduced||!shakeOn?0:Math.sin(bd*34)*2.5*(1-bd)*(bd>0?1:0)
  g.save()
@@ -3698,7 +3752,7 @@ function capture(t){
  const reach=ramp(u,0,.145)
  const dragonScale=mix(q.beast?.s||1.25,1.24,skyLift)-away*.88
  const dx=mix(cx-16+Math.sin(3*u)*18,W*(.74+.04*Math.sin(t*2)),away)
- const dy=mix(mix(sy-111,cy-90-27*skyLift,reach),Math.max(52,floor*(mobile?.36:.34))-40*Math.sin(away*Math.PI),away)
+ const dy=mix(mix(sy-(grip?76:111),cy-90-27*skyLift,reach),Math.max(52,floor*(mobile?.36:.34))-40*Math.sin(away*Math.PI),away)
  const landX=mix(cx,dx,rise),landY=mix(cy,dy+dragonScale*79,rise)
  const arm=ramp(u,.015,.126)
  const wristX=landX+mix(70,0,arm),wristY=mix(dy+39,landY-26,arm)
@@ -5385,8 +5439,7 @@ window.onblur=()=>{held.clear();fingers.clear();if(state==='play')dialog(false)}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='play')dialog(false)}
 const width=()=>mobile?W:176
 c.onpointerdown=e=>{
- const x=(e.clientX-screenRoot.getBoundingClientRect().left)/c.clientWidth*W
- pointerStart(e,Math.floor((x-W/2)/width()*4+2))
+ if(state==='play')pointerStart(e,touchLane(e,ac.currentTime-start))
 }
 let lobbyFloor=320
 function layoutLobby(){
@@ -5402,6 +5455,272 @@ function draw(){
  actorPass=false
  try{drawScene()}finally{presentWorld()}
 }
+// Lane edges, tails, launch points and pointer hit tests share one projection.
+// u is elapsed travel time. Only the display is accelerated towards the player.
+function judgeGap(){return mobile?20:16}
+function roadSize(span){return Math.min(1.46,Math.max(.65,span/176))}
+function dualRoad(t){
+ const cut=mobile?Math.round(Math.min(282,Math.max(184*W/360,H*.345))):0
+ const raid=trip?ramp(t,trip.show-1.4,trip.show):0
+ const top=mobile?cut+38:36+Math.round(23*raid)
+ const y=H-padHeight-judgeGap()
+ const far=W*(mobile?.56:Math.max(.265,Math.min(.36,166/W)))
+ const near=W,span=Math.max(1,y-top)
+ const depth=u=>u/(1+.66*(1-u))
+ const scale=p=>far+(near-far)*p
+ const X=(lane,p)=>W*.5+(lane-2)*scale(p)*.25
+ const Y=p=>top+span*p
+ return {cut,top,y,span,far,near,depth,scale,X,Y}
+}
+function touchLane(e,t){
+ const rect=c.getBoundingClientRect()
+ const x=(e.clientX-rect.left)/rect.width*W
+ if(!(grip||manualDual))return Math.floor((x-W/2)/width()*4+2)
+ const road=dualRoad(t)
+ const y=(e.clientY-rect.top)/rect.height*H
+ const span=road.scale(clamp((y-road.top)/road.span))
+ return Math.max(0,Math.min(3,Math.floor(2+4*(x-W/2)/span)))
+}
+function roadQuad(col,x0,x1,y0,x2,x3,y1){
+ g.fillStyle=col;g.beginPath()
+ g.moveTo(x0,y0);g.lineTo(x1,y0);g.lineTo(x3,y1);g.lineTo(x2,y1)
+ g.closePath();g.fill()
+}
+function roadBand(r,i,p,q,w,z,col){
+ const a=r.X(i,p),b=r.X(i,q)
+ roadQuad(col,a-w,a+w,r.Y(p),b-z,b+z,r.Y(q))
+}
+function drawAsphalt(r,t,raid){
+ const {top,y,far,span,X,Y,scale,depth}=r
+ const hot=hotColor[tier],rim=raid?'#ff804b':hot
+ const left=X(0,0),right=X(4,0)
+ roadQuad('#100c25',left-8,right+8,top-3,-12,W+12,y+8)
+ for(let i=0;i<4;i++){
+  const col=colors[i],active=held.has(i)||holds[i]||t-lastStrike[i]<.16
+  const shade=g.createLinearGradient(0,top,0,y)
+  shade.addColorStop(0,raid?'#46162f':'#31215b')
+  shade.addColorStop(.43,i%2?'#161330':'#211a40')
+  shade.addColorStop(1,raid?'#46172d':'#171733')
+  roadQuad(shade,X(i,0),X(i+1,0),top,X(i,1),X(i+1,1),y)
+  const glow=g.createLinearGradient(0,top,0,y)
+  glow.addColorStop(0,col+'03');glow.addColorStop(.6,col+(active?'28':'03'))
+  glow.addColorStop(1,col+(active?'ab':tier?'43':'29'))
+  roadQuad(glow,X(i,0),X(i+1,0),top,X(i,1),X(i+1,1),y)
+  for(const side of [-1,1])roadBand(r,i+.5+side*.451,0,1,.7,2,col+'25')
+  if(!reduced)for(let j=0;j<5;j++){
+   const u=mod(j*.212+i*.33+t*(tier?.82:.49),1),p=depth(u),q=depth(Math.min(1,u+.028))
+   roadBand(r,i+.18+(j%2)*.64,p,q,.45,.9,col+'72')
+  }
+  padKeys[i].classList.toggle('down',!!(active||t-flash[i]<.12))
+ }
+ const period=beat>0?beat:.48
+ const ref=songGrid(current)?.[1]||0
+ for(let j=Math.ceil((t-ref)/period);j*period+ref<t+1.56;j++){
+  const p=depth(1-(j*period+ref-t)/1.56),a=X(0,p),b=Y(p)
+  box(a,b,scale(p),1,j%4===0?'#f9f2ff40':'#dfd5ff1a')
+ }
+ for(let i=0;i<=4;i++){
+  const outer=i===0||i===4
+  const col=outer?rim:i===2?'#b4b1fa':'#a284dc'
+  roadBand(r,i,0,1,outer?6:1.5,outer?10:3,outer?'#211333':'#0c0926')
+  roadBand(r,i,0,1,outer?3:1,outer?6:1.65,col+(outer?'bc':'77'))
+  roadBand(r,i,0,1,outer?1.3:.4,outer?2:.55,outer?ice:'#e8dfff66')
+  if(outer||tier>1)for(let j=0;j<8;j++){
+   const u=mod(j/8+(reduced?0:t*.47),1)
+   roadBand(r,i,depth(u),depth(Math.min(1,u+.047)),1.2,2.5,outer?white:hot)
+  }
+ }
+ box(left-4,top-3,far+8,3,rim)
+ for(let i=0;i<4;i++){
+  const col=colors[i],cx=X(i+.5,1),d=W/4
+  box(X(i,0)+2,top,far/4-4,2,col)
+  box(i*d,y,d,judgeGap()+1,'#15132b')
+  box(i*d+1,y+3,d-2,judgeGap()-3,col+(held.has(i)||holds[i]?'8f':'36'))
+  box(i*d+3,y+6,d-6,1,col+'72')
+  box(i*d,y-5,d,9,col+'91');box(i*d+1,y+2,d-2,4,col)
+  const s=Math.min(d*.095,10)
+  for(const side of [-1,1]){
+   const x=cx+side*d*.34
+   line(x-side*s,y-9,x,y-4,col);line(x,y-4,x+side*s,y-9,col)
+  }
+ }
+ box(0,y-1,W,3,ice)
+ for(let i=0;i<4;i++)star(X(i+.5,1),y,4,white)
+}
+function slopeTail(n,r,t,p,flaming){
+ const a=n.lane+.5,col=colors[n.lane]
+ const q=r.depth(clamp(1-(n.end-t)/1.56))
+ if(p<=q)return
+ const w=z=>r.scale(z)*.067
+ roadBand(r,a,q,p,w(q)+2,w(p)+2,ink)
+ if(flaming){
+  roadBand(r,a,q,p,w(q),w(p),'#be2646')
+  const path=u=>[r.X(a,mix(q,p,u)),r.Y(mix(q,p,u))]
+  fireStream(path,0,1,Math.min(17,w(p)*.86),t,n.lane)
+  for(const side of [-1,1])roadBand(r,a+side*.265,q,p,.8,1.6,gold)
+ }else{
+  roadBand(r,a,q,p,w(q),w(p),col+'ce')
+  roadBand(r,a,q,p,w(q)*.73,w(p)*.73,ink+'75')
+  roadBand(r,a,q,p,w(q)*.17,w(p)*.17,col)
+  for(const side of [-1,1])roadBand(r,a+side*.205,q,p,.65,1.25,white)
+ }
+ for(let j=n.end;j>Math.max(n.t,t)&&j>n.end-3;j-=.18){
+  const u=1-(j-t)/1.56
+  if(u<=0)continue
+  const v=r.depth(u),x=r.X(a,v),y=r.Y(v),s=Math.max(3,w(v)*.57)
+  line(x-s,y-3,x,y+1,white);line(x,y+1,x+s,y-3,white)
+ }
+ if(n.end-t<1.56){
+  const x=r.X(a,q),w0=w(q)
+  box(x-w0,r.Y(q)-2,w0*2,4,flaming?gold:col)
+  box(x-w0,r.Y(q)-2,w0*2,1,white)
+ }
+}
+function slopeNote(n,r,t,p,raid){
+ const i=n.lane,col=colors[i],a=i+.5
+ const x=r.X(a,p),y=r.Y(p),d=r.scale(p)/4
+ const flaming=raid&&n.launch!=null
+ if(n.end>n.t)slopeTail(n,r,t,p,flaming)
+ const size=roadSize(r.span)*(.68+.61*p)
+ const w=d*(n.free?.93:.82),h=Math.max(4,6.4*size)
+ if(flaming){
+  // The trail runs back up this lane, including on the two steep outer rails.
+  const q=Math.max(0,p-36*size/r.span)
+  const radius=(n.magma?16:n.split?10:12)*size
+  if(n.t===n.end&&p>0){
+   const inkPath=u=>[r.X(a,mix(q,p,u)),r.Y(mix(q,p,u))]
+   fireStream(inkPath,0,1,Math.min(12,radius*.75),t,i)
+  }
+  glowAt(x,y,radius*1.8,.74)
+  for(const side of [-1,1]){
+   const end=x+side*w*.5
+   box(Math.min(x,end),y-2,w*.5,5,'#ac2c41');box(Math.min(x,end),y-1,w*.5,2,gold)
+   box(end-4,y-4,8,9,ink);box(end-3,y-3,6,7,col);box(end-2,y-2,4,2,white)
+  }
+  place(x,y,size)
+  dragonNote(-22,0,44,n,t,true)
+  g.restore()
+ }else if(n.free){
+  place(x,y,Math.min(1.25,size))
+  const width=w/Math.min(1.25,size)
+  prize(-width/2,0,width,t,i)
+  g.restore()
+ }else{
+  // Bevels follow the same vanishing point as their parent lane.
+  const cap=(f,pad,offset,color)=>{
+   const height=h*f,dy=height/r.span
+   const lo=r.X(a,p-dy),hi=r.X(a,p+dy)
+   const w0=r.scale(p-dy)*.1025-pad,w1=r.scale(p+dy)*.1025-pad
+   roadQuad(color,lo-w0,lo+w0,y-height+offset,hi-w1,hi+w1,y+height+offset)
+  }
+  cap(1.18,-1,1,'#0a0921')
+  cap(.94,1,0,col)
+  cap(.72,2,1,'#25174966')
+  cap(.59,2,-1,col)
+  const b=r.X(a,p-.58*h/r.span)
+  box(b-w*.42,y-h*.66,w*.84,Math.max(1,1.7*size),white)
+  const z=Math.max(3,Math.round(h*.78))
+  for(let k=-z;k<=z;k++)box(x-z+Math.abs(k),y+k,2*(z-Math.abs(k))+1,1,ink)
+  star(x,y,Math.max(1,Math.round(z*.53)),white)
+  if(n.end>n.t)for(const side of [-1,1])box(x+side*w*.33-1,y-2,3,5,white)
+ }
+}
+function dualStats(t,r,raid){
+ const hot=hotColor[tier],pulse=decay(t-impact,.2)
+ if(mobile){phoneStrip(t,r.cut);return}
+ const cx=W/2
+ const feedbackOn=feedback&&t-feedback.t<.38
+ const left=Math.round(W*.112)
+ const hold=holds.find(n=>n&&!n.free)
+ const text=hold?'按住 '+keys[hold.lane].toUpperCase():feedbackOn?
+  feedback.v===2&&feedback.tail?'长按中断':['PERFECT','GOOD','MISS'][feedback.v]:!counts[2]?'★ 全连保持 ★':'最高连击 '+max
+ const accent=hold?colors[hold.lane]:feedbackOn?[gold,mint,pink][feedback.v]:gold
+ // Keep the centre clear when the dragon fires across the sky.
+ const w=Math.min(119,.19*W),a=left-w/2
+ box(a,5,w,81,'#140c2bee');box(a,5,w,2,hot)
+ box(a+3,8,w-6,16,'#37204b')
+ label(String(score).padStart(7,'0'),left,21,14,white)
+ pop(combo,left-16,47,22+Math.round(pulse*3),hot)
+ label('COMBO',left+21,45,10,white)
+ label(text,left,62,Math.min(12,w*.105),accent)
+ label(gaugeText(t),left,76,9,hot)
+ for(let j=0;j<16;j++)box(a+4+j*(w-8)/16,79,(w-8)/16-1.2,4,j<remaining(t)*16?hot:'#583968')
+ if(raid){
+  if(tier)pop(stageName[tier],left,101,11,hot)
+  return
+ }
+ const name=demo?'三段演示':current.name
+ const title=tier?stageName[tier]:name
+ const tint=tier?hot:white
+ const half=Math.max(r.far*.5,86)
+ roadQuad('#170e32f2',cx-half-10,cx+half+10,0,cx-half,cx+half,31)
+ label(title,cx,13,title.length>12?9:11,tint)
+ label(clock(Math.max(t,0))+' / '+clock(duration),cx,25,9,pink)
+ box(cx-half,29,2*half,2,'#533864');box(cx-half,29,2*half*clamp(t/duration),2,hot)
+}
+// Flame washes over the rail closest to the stage, then runs down the edges.
+function scorchedRails(r,t){
+ const beast=trip.beast
+ if(!beast)return
+ const dt=beast.time-Math.min(.24,beast.duration*.43)
+ if(dt<0||dt>beast.duration+.65)return
+ const power=1-ramp(dt,beast.duration,beast.duration+.65)
+ g.save();g.globalAlpha=power
+ const {X,Y}=r
+ if(!mobile){
+  const p=clamp((beast.floor-4-r.top)/r.span)
+  const x=X(4,p),y=Y(p)
+  glowAt(x,y,33,.82)
+  for(let i=0;i<5;i++)flame(x+i*4,y+i*3,.56+.21*Math.sin(i*2+t*19),t,i)
+  if(!reduced)for(let i=0;i<12;i++){
+   const u=mod(dt*2.9+i*.31,1)
+   box(x+u*(i*6-25),y-41*u+u*u*25,2,3,i%2?gold:burn)
+  }
+ }
+ for(let i=0;i<=4;i++){
+  const u=clamp((dt-(4-i)*.062)/.59)
+  if(!u||u===1)continue
+  const p=r.depth(u)
+  roadBand(r,i,Math.max(0,p-.28),p,.7,3,burn)
+  roadBand(r,i,Math.max(0,p-.15),p,.4,1.6,gold)
+  star(X(i,p),Y(p),3,white)
+ }
+ g.restore()
+}
+function drawDual(t){
+ const r=dualRoad(t),raid=phaseOf(t)===1
+ const {top,y,far}=r
+ drawAsphalt(r,t,raid)
+ if(raid)scorchedRails(r,t)
+ g.save()
+ g.beginPath();g.rect(0,top-1,W,y-top+judgeGap()+1);g.clip()
+ for(const n of notes){
+  if(n.done||n.run)continue
+  const u=n.holding?1:1-(n.t-t)/1.56
+  if(u<0)break
+  if(u>1){
+   g.save();g.globalAlpha=1-ramp(t-n.t,.015,.155)
+   g.translate(0,judgeGap()*clamp((t-n.t)/.155))
+  }
+  slopeNote(n,r,t,r.depth(Math.min(1,u)),raid)
+  if(u>1)g.restore()
+ }
+ burstFX(0,y,W/4,t);shockwaves(0,W/4,y,t)
+ g.restore()
+ dualStats(t,r,raid)
+ if(raid){
+  gateFire(t,(W-far)/2,far/4,top,r)
+  returns(t,0,y,W/4,r.cut)
+  if(t<trip.show+1.15||t>trip.take-1.45)pop(t>trip.take-1.45?'小心龙爪！':'恶龙入侵！',W/2,mobile?r.cut-13:22,14,gold)
+  else if(!mobile)box((W-far)/2,top-5,far*clamp(t/duration),2,gold)
+ }else if(t<0)pop(Math.max(1,Math.min(4,Math.ceil((phase-t)/beat))),W/2,(top+y)/2,30,white)
+ for(const n of holds)if(n&&!n.free&&n.end-t>.17){
+  const a=r.X(n.lane+.5,1-21/r.span)
+  box(a-14,y-29,28,14,ink);label('按住',a,y-18,10,white)
+ }
+ touchStars(t)
+}
+
 function drawScene(){
  type.clearRect(0,0,hud.width,hud.height)
 let t=(state==='menu'||state==='loading')?performance.now()/1000:ac.currentTime-start
@@ -5434,9 +5753,10 @@ if(state==='end'&&counts[2]===0&&!reduced){
   star((i*73+Math.sin(i+u*3)*9)%W,v,i%4===0?3:1,colors[i%4])}
 }
 if(state==='play'){
-if(!padBar.hidden)padBar.classList.toggle('hints',t<.5)
+if(grip||manualDual)drawDual(t)
+else{
 const top=cut+(mobile?38:32)
-let w=width(),d=w/4,x=(W-w)/2,y=H-(mobile?(manualDual?Math.max(104,W*.232):94):42),speed=(y-top)/1.56
+let w=width(),d=w/4,x=(W-w)/2,y=H-(mobile?94:42),speed=(y-top)/1.56
 if(mobile||phaseOf(t)===1){g.save();g.beginPath();g.rect(0,top,W,H-top);g.clip()}
 box(x-3,0,w+6,H,ink);box(x,0,w,H,'#493462')
 let power=hotColor[tier],raiding=phaseOf(t)===1
@@ -5459,13 +5779,8 @@ if(t<fireUntil){
 if(tier>=2)hotRails(a,d,top,y,t,i)
 if(lit)for(let k=0;k<8;k++)box(a+1,y-12*k-12,d-2,12,col+['88','77','66','55','44','33','22','11'][k])
 if(!mobile)for(let k=0;k<7;k++)box(a+d/2-1,32+(k*39+t*60)%(y-32),2,2,col+'32')
-if(grip||manualDual){
- const down=held.has(i)||!!lit
- padKeys[i].classList.toggle('down',down)
- if(!mobile){box(a+3,y+8,d-6,23,down?white:col+'36')
- box(a+3,y+8,d-6,2,col)
- label('DFJK'[i],a+d/2,y+26,15,down?ink:col)}
-}else if(mobile)phonePad(a,d,y,i,t,lit);else{box(a+3,y+8,d-6,26,lit?white:col);box(a+3,y+31,d-6,3,'#0005');label('DFJK'[i],a+d/2,y+26,16,ink)}
+
+if(mobile)phonePad(a,d,y,i,t,lit);else{box(a+3,y+8,d-6,26,lit?white:col);box(a+3,y+31,d-6,3,'#0005');label('DFJK'[i],a+d/2,y+26,16,ink)}
 }
 if(demo||(t<0&&songGrid(current)))for(let i=Math.ceil((t-phase)/beat);i<(t-phase)/beat+5;i++)box(x, y-(phase+i*beat-t)*speed,w,1,'#ffffff22')
 box(x,y-5,w,11,'#fff5dd32');box(x,y-1,w,3,white)
@@ -5525,6 +5840,7 @@ if(phaseOf(t)===1){
  }
 }
 else if(t<0)pop(Math.max(1,Math.min(4,Math.ceil((phase-t)/beat))),W/2,mobile?(top+y)/2:H*.43,30,white)
+}
 if(!trip&&t>=duration+Math.max(0,-delay/1000)&&notes.every(n=>n.done))dialog(true)
 }
 requestAnimationFrame(draw)}
