@@ -1035,8 +1035,8 @@ function routeFor(raw,duration,buffer,stock,preview=false,period=.48){
  const show=custom?123.32:preview?near(start+span*.123,start+span*.117,start+span*.139):near(start+span*.516,start+span*.5,start+span*.534)
  const warn=Math.max(start,show-Math.min(5.76,span*(preview?.11:.08)))
  const take=custom?136.76:near(start+span*(preview?.314:.573),preview?start+span*.28:start+span*.548,preview?start+span*.343:start+span*.59,true)
- const aim=take+Math.min(14.4,span*(preview?.172:.109))
- const road=custom?151.16:near(aim,take+(aim-take)*.89,aim+Math.min((aim-take)*.08,.34))
+ const aim=take+Math.min(7,span*(preview?.172:.109))
+ const road=custom?143.96:near(aim,aim-Math.min((aim-take)*.11,.30),aim+Math.min((aim-take)*.08,.30))
  const firstRun=road+Math.min(1.38,span*(preview?.034:.033))
  const finish=custom?242.36:last
  const battleAnchor=custom?finish:near(last-Math.min(14,span*(preview?.18:.082)),last-Math.min(18,span*(preview?.215:.098)),last-Math.min(9,span*(preview?.149:.068)))
