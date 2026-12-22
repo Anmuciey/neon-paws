@@ -1,4 +1,4 @@
-<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>NEON PAWS · 霓虹猫拍</title>
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>NEON PAWS · 霓虹猫拍</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#100e29;color:white;display:grid;place-items:center;height:100dvh;overflow:hidden;font:bold 16px monospace,"Microsoft YaHei"}main{position:relative;width:min(100vw,177.77dvh);aspect-ratio:16/9;container-type:inline-size;overflow:hidden}canvas{width:100%;height:100%;display:block;image-rendering:pixelated}section{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4cqw;background:#110b2dc9;font-size:1.65cqw}button{cursor:pointer;font:inherit;border:0;color:#261643;background:#ffdc82;padding:.7em 2em;box-shadow:0 .32em #d66a68,0 0 0 .22em #231641;letter-spacing:.09em;font-weight:900}button:hover{filter:brightness(1.15)}button:active{transform:translateY(3px)}[hidden]{display:none!important}#menu{background:none;inset:auto auto 3% 5%;width:39%;gap:1.2cqw}#go{width:83%;font-size:2cqw;padding:.52em}#mode,#again{background:#302353;color:#8ffff0;box-shadow:none;padding:.4em 1em}small{font-size:1.25cqw;color:#ffe8ef;text-shadow:1px 2px #211337}#pause{position:absolute;right:3%;top:5%;font-size:1.8cqw;padding:.4em .8em}h1,p{margin:0}h1{font-size:4cqw;color:#ffe284}p{line-height:1.9;text-align:center}#panel{gap:2.2cqw}
 @media(max-aspect-ratio:1/1){main{width:100vw;height:100dvh;aspect-ratio:auto}section{font-size:4cqw}#menu{width:100%;left:0;bottom:6%;gap:4cqw}#go{font-size:5cqw;width:70%}small{font-size:3.4cqw}#pause{font-size:4cqw;top:2%}h1{font-size:9cqw}#panel{gap:6cqw}}
@@ -95,15 +95,52 @@ body{height:100vh;height:100dvh;margin:0}
  #menu #go,#title{font-size:clamp(14px,3vh,25px)}
  #menu small,#info{font-size:clamp(10px,1.8vh,14px)}
 }
+#expand{position:absolute;z-index:4;right:max(2%,env(safe-area-inset-right));top:2.5%;background:#271948ed;color:#fff2cb;box-shadow:0 0 0 2px #ffcc87;padding:.5em .9em;min-height:34px;font-size:clamp(13px,1.5cqw,20px)}
+#expand:before{content:"⛶";margin-right:.35em}
+#lib:not([hidden])~#expand{display:none}
+#grip{position:absolute;inset:0;pointer-events:none}
+#grip>div{display:flex;position:absolute;bottom:max(5%,env(safe-area-inset-bottom));gap:clamp(8px,2.2dvh,14px);width:min(57dvh,calc(28% - 12px - max(env(safe-area-inset-left),env(safe-area-inset-right))));height:clamp(54px,21dvh,124px)}
+#grip>div:first-child{left:max(2.2%,env(safe-area-inset-left))}
+#grip>div:last-child{right:max(2.2%,env(safe-area-inset-right))}
+#grip button{flex:1;min-width:0;background:var(--key);color:#221638;box-shadow:inset 0 4px #ffffff88,inset 0 -7px #140d3840,0 5px #18102e,0 0 0 3px #18102e;font:bold clamp(22px,8dvh,48px) monospace;touch-action:none;pointer-events:auto;padding:0 0 3px;letter-spacing:0;position:relative;filter:none;transform:none}
+#grip button:after{content:"";position:absolute;width:17%;height:3px;bottom:17%;left:41.5%;background:#291b464d}
+#grip button.down{background:#fff8e4;transform:translateY(3px);box-shadow:inset 0 -5px var(--key),0 0 0 3px var(--key),0 0 22px var(--key)}
+main.wide{width:100vw;height:100vh;height:100dvh;aspect-ratio:auto}
+main.grip #pause{top:3%;right:max(2%,env(safe-area-inset-right));background:#24173eee;box-shadow:0 0 0 2px #ffcd83;color:#fff2c7;padding:.25em;min-width:40px;min-height:34px;font-size:17px}
+main.grip #shake{left:max(3%,env(safe-area-inset-left))}
+main.wide #panel{gap:3.4dvh;font-size:clamp(12px,4dvh,20px)}
+main.wide #panel h1{font-size:9dvh}
+main.wide #panel p{padding:.45em 1em}
+main.wide #panel.full:before,main.wide #panel.full:after{display:none}
+main.grip #mode{font-size:clamp(10px,2.88dvh,14px);letter-spacing:0}
+main.grip #desktop,main.grip #touch{display:none}
+#thumbHint{display:none}
+main.grip #thumbHint{display:inline}
+main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
+@media(max-aspect-ratio:1/1){
+ main{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin-top:env(safe-area-inset-top);margin-bottom:env(safe-area-inset-bottom)}
+ #expand{top:1.2%;right:2%;font-size:12px;padding:.25em .45em;min-height:28px}
+ #expand:before{display:none}
+}
+@media(max-height:420px) and (orientation:landscape){
+ main.grip #menu{width:47%;left:2.7%;gap:1.1dvh;padding:1.6dvh 2dvh;bottom:3.5%}
+ main.grip #menu button{font-size:clamp(10px,3.2dvh,14px);min-height:6.8dvh;padding:.34em .1em}
+ main.grip #menu #go,main.grip #title{font-size:clamp(12px,4.3dvh,18px)}
+ main.grip #info{font-size:clamp(9px,2.7dvh,12px)}
+ main.grip #menu small{font-size:clamp(9px,2.85dvh,13px)}
+ main.grip #lib{font-size:clamp(12px,3.6dvh,16px);padding:2%;gap:2vh}
+}
 </style><main><canvas></canvas>
 <section id=menu>
 <div class=bar><button id=prev>上首</button><button id=song><span id=title></span><em id=info></em></button><button id=next>下首</button></div>
 <div class=bar><button id=browse>曲库 / ＋导入</button><button id=stage></button></div>
-<button id=mode></button><button id=go>开始演奏</button><div class=bar><button id=training>12 秒练习</button><button id=watch>全连演示</button><button id=effects></button></div><small><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
+<button id=mode></button><button id=go>开始演奏</button><div class=bar><button id=training>12 秒练习</button><button id=watch>全连演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
 <section id=lib hidden><header><strong>我的曲库</strong><button id=restore>载入已保存</button><button id=add>＋ 导入歌曲</button><button id=close>返回大厅</button></header>
 <input hidden id=files type=file multiple accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4">
 <div id=list></div><label><input type=checkbox id=save>在此浏览器保存新导入的歌曲（仅本机）</label>
 <div id=status>可多选 MP3、WAV、M4A 等音频　·　点击曲目进入大厅</div></section>
+<div id=grip hidden><div><button aria-label="左手 D">D</button><button aria-label="左手 F">F</button></div><div><button aria-label="右手 J">J</button><button aria-label="右手 K">K</button></div></div>
+<button id=expand hidden>全屏</button>
 <button id=pause hidden>Ⅱ</button>
 <section id=panel hidden><button id=shake hidden></button><h1></h1><p></p><button id=resume></button><button id=again>返回主界面</button></section></main>
 <script>
@@ -111,8 +148,50 @@ body{height:100vh;height:100dvh;margin:0}
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('#menu'),panel=$('#panel'),pause=$('#pause'),resume=$('#resume'),mode=$('#mode')
 let W,H,mobile,state='menu',hard=false,ac,out,start,beat=.48,step,notes,combo,max,counts,feedback,fx=[],flash=[],noise,score=0
 const ink='#20163e',mint='#72ffea',pink='#ff80b4',gold='#ffda83',white='#fff6de',colors=[mint,pink,gold,'#b49aff']
-function resize(){let r=c.clientWidth/c.clientHeight;mobile=r<=1;W=c.width=mobile?Math.max(360,Math.round(510*r)):480;H=c.height=Math.round(W/r)}
-onresize=resize;resize()
+const screenRoot=$('main'),padBar=$('#grip'),padKeys=[...padBar.querySelectorAll('button')],expand=$('#expand')
+const touchDisplay=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0
+let grip=false,wide=false
+function fullscreenState(){
+ const active=document.fullscreenElement||document.webkitFullscreenElement
+ const ok=document.fullscreenEnabled??document.webkitFullscreenEnabled
+ expand.hidden=!ok||state==='play'||state==='loading'
+ expand.textContent=active?'退出全屏':'全屏'
+}
+expand.onclick=async()=>{
+ try{
+  if(document.fullscreenElement||document.webkitFullscreenElement){
+   await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+  }else{
+   const root=document.documentElement
+   await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+  }
+ }catch{expand.textContent='全屏不可用';setTimeout(fullscreenState,2200)}
+}
+function layoutControls(){
+ const sideways=window.innerWidth>window.innerHeight
+ grip=touchDisplay&&sideways
+ wide=grip&&state!=='menu'&&state!=='loading'&&innerWidth/innerHeight>=1.74
+ screenRoot.classList.toggle('grip',grip)
+ screenRoot.classList.toggle('wide',wide)
+ padBar.hidden=!grip||state!=='play'
+ fullscreenState()
+}
+function resize(){
+ const before=mobile
+ layoutControls()
+ const r=c.clientWidth/c.clientHeight
+ mobile=r<=1
+ W=c.width=mobile?Math.max(360,Math.round(510*r)):wide?Math.round(270*r):480
+ H=c.height=Math.round(W/r)
+ if(before!==undefined&&before!==mobile&&state==='play'){
+  held.clear();fingers.clear();dialog(false)
+ }
+}
+onresize=resize
+document.addEventListener('fullscreenchange',resize)
+document.addEventListener('webkitfullscreenchange',resize)
+resize()
+
 function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 function line(x,y,X,Y,col){let n=Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y)));for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,1,1,col)}
 function label(s,x,y,size,col=white){g.fillStyle=col;g.font='bold '+size+'px monospace';g.textAlign='center';g.fillText(s,Math.round(x),Math.round(y))}
@@ -247,7 +326,7 @@ function concert(t,floor,H){
 }
 function crowd(t,H){
  let fire=t<fireUntil
- for(let k=0;k<39;k++){
+ for(let k=0;k<=W/13+1;k++){
   let x=k*13,side=x<W/2?-1:1,b=H-8-(k*41%9)-Math.round((fire?7:3)*Math.sin(6*t+k*.74))-(reduced?0:drums*4)
   box(x-6,b+4,14,30,'#120d29');disc(x,b,5,'#120d29')
   if(k%3){
@@ -368,6 +447,8 @@ function leftPanel(t){
  const fire=t<fireUntil,pc=fire?(fireUntil-t)/7:gauge/8,hot=fire?gold:mint,pulse=decay(t-impact,.2)
  const intact=!counts[2],name=practice?(demo?'全连演示':'长按练习'):current.name
  if(!mobile){
+  g.save()
+  if(grip){g.translate((W-176)/4-66,-7);g.scale(.91,.92)}
   box(11,24,124,30,'#191034ed');box(11,24,3,30,hot)
   label(name.length>14?name.slice(0,12)+'…':name,73,37,name.length>10?8:10)
   label(clock(Math.max(0,t))+' / '+clock(duration),73,49,8,pink)
@@ -382,14 +463,17 @@ function leftPanel(t){
    let a=i*4.2+19,h=Math.floor((spectrum?spectrum[Math.floor(i**1.4)]/10:0)+2+pulse*6)
    for(let j=0;j<h;j+=4)box(a,203-j,3,3,j>18?gold:colors[Math.floor(i/7)])
   }
-  if(fire)pop('FEVER!',W-72,62,20+Math.floor(pulse*4),gold)
-  else if(demo)pop('AUTO PLAY',W-72,62,13,mint)
-  if(t>=0&&practice&&t-stamp>.65)pop('长条按到底',W-72,81,10,white)
-  if(t-lastFC<2)pop('FULL COMBO',73,222,16,gold)
+  if(t-lastFC<2&&!grip)pop('FULL COMBO',73,222,16,gold)
+  g.restore()
+  let right=grip?W-(W-176)/4-20:W-72
+  if(fire)pop('FEVER!',right,grip?28:62,(grip?16:20)+Math.floor(pulse*4),gold)
+  else if(demo)pop('AUTO PLAY',right,grip?28:62,grip?11:13,mint)
+  if(!grip&&t>=0&&practice&&t-stamp>.65)pop('长条按到底',right,81,10,white)
+
  }
 }
 function verdict(t,y){
- let px=W-72,py=105
+ let px=grip?W-(W-176)/4:W-72,py=grip?56:105
  let n=holds.find(Boolean)
  if(!mobile&&(n||feedback&&t-feedback.t<.4)){
   box(px-53,py-17,106,22,'#191035ec')
@@ -401,14 +485,14 @@ function verdict(t,y){
   let msg=v===2&&feedback.tail?'长按中断':v===2?'MISS':v===0?'PERFECT':'GOOD'
   pop(msg,px,py-age*5,16+Math.round(4*decay(age,.16)),[gold,mint,pink][v])
  }
- if(!mobile&&t-stamp<.65&&combo>0)pop('× '+combo,px,81,13,gold)
+ if(!grip&&t-stamp<.65&&combo>0)pop('× '+combo,px,81,13,gold)
 }
 
 function scene(t,H){
 let home=state==='menu'||state==='loading',pulse=home?.55+.45*Math.cos(t*6.283/beat):feedback&&feedback.v!==2?Math.max(0,1-(t-feedback.t)*5):0
 
 let sky=g.createLinearGradient(0,0,0,H*.8);['#241953','#61448e','#da679b','#ff987d','#ffce89'].forEach((v,i)=>sky.addColorStop(i/4,v));box(0,0,W,H,sky)
-let seed=423,r=()=>((seed=seed*16807%2147483647)/2147483647),floor=Math.floor(mobile&&home?lobbyFloor:H*.77),sun=mobile?W*(home?.39:.535):W*.63,sy=floor-64
+let seed=423,r=()=>((seed=seed*16807%2147483647)/2147483647),floor=Math.floor(mobile&&home?lobbyFloor:grip&&!home?178:H*.77),sun=mobile?W*(home?.39:.535):W*.63,sy=floor-64
 for(let i=0;i<80;i++){let x=r()*W,y=r()*H*.45;box(x,y,1,1,white);if(Math.sin(t*2+i)>.96){box(x-2,y,5,1,white);box(x,y-2,1,5,white)}}
 if(stage===4)vineyard(t,floor,r,H);else if(stage===1||stage===3)landscape(t,floor,r,H);else{for(let y=-42;y<=42;y++){let dx=Math.sqrt(1764-y*y);if(y<7||y%6>1)box(sun-dx,sy+y,2*dx,1,y<0?'#fff1ae':gold)}
 for(let i=0;i<23;i++){let x=(r()*(W+100)+t*3)%(W+100)-100,y=sy+r()*62-46;box(x,y,r()*66+15,2,'#ffb494');box(x+10,y-2,r()*32,2,'#ffb494')}
@@ -420,14 +504,14 @@ for(let i=0;i<48;i++)box(r()*W,floor+9+r()*(H-floor),r()*34,2,'#31204f')
 }
 if(stage===2){box(0,0,W,H,'#15175088');for(let i=0;i<145;i++){let a=(r()*W+W-t*50%W)%W,b=(r()*H+t*155)%H;line(a,b,a-2,b+6,'#98eaff77')}}
 if(!home)concert(t,floor,H)
-let x=mobile?(home?(lobbyFloor<340?270:204):263):W*(home?.762:.844),s=mobile?(home?Math.max(3,Math.min(7,Math.floor((lobbyFloor<340?lobbyFloor-28:lobbyFloor-152)/24))):4):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
+let x=mobile?(home?(lobbyFloor<340?270:204):263):(grip&&!home?W-(W-176)/4:W*(home?.762:.844)),s=mobile?(home?Math.max(3,Math.min(7,Math.floor((lobbyFloor<340?lobbyFloor-28:lobbyFloor-152)/24))):4):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
 for(let i=0;i<31;i++){let a=x+5*s+i,b=floor-10-(i/31)**3*(20+8*Math.sin(t*4));box(a,b,11,12,ink);box(a+2,b+2,7,8,'#e0b7cc')}
 cat.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!=' ')box(x+(i-11)*s,y+j*s+(j<17?bob:0),s,s+(j==16?3:0),{'#':j==11&&t%4<.12?white:ink,w:white,p:pink,m:mint,s:'#e0b7cc'}[v])}))
 for(let i=0;i<3;i++){let a=x-54+i*48,b=y-7-12*(i%2)+Math.sin(t*4+i)*4;box(a,b,6,4,ink);box(a+4,b-9,2,10,ink);box(a+5,b-9,5,3,ink);box(a+1,b,4,3,mint)}
 deck(x,floor-6,t,home?pulse:energy)
-if(!home){mascot(x,y+bob,s,t,pulse);crowd(t,H)}
+if(!home){mascot(x,y+bob,s,t,pulse);crowd(t,grip?H-57:H)}
 if(home){
-let s=mobile?(lobbyFloor<340?6:Math.min(9,Math.floor(lobbyFloor/43))):5
+let s=mobile?(lobbyFloor<340?6:Math.min(9,Math.floor(lobbyFloor/43))):grip?4:5
 if(mobile){
  let center=lobbyFloor<340?92:180
  logo(center-11.5*s,lobbyFloor<340?Math.max(10,lobbyFloor/2-52):17,s)
@@ -436,7 +520,7 @@ if(mobile){
   let d=6+Math.abs(Math.sin(t*4+j*.8))*18
   for(let a of [13+j*6,343-j*6])box(a,lobbyFloor+18-d,4,d,colors[j%4])
  }
-}else logo(117-11.5*s,20,s)
+}else logo(117-11.5*s,grip?13:20,s)
 if(!mobile){label(['NEON ROOFTOP','STAR EXPRESS','RAIN CITY','SUNSET BAY','VINEYARD'][stage]+'   /   '+clock(current.duration),x,H-17,8,white)
 for(let i=0;i<2;i++)star(32+i*170,67+Math.sin(t*3+i)*8,4,white)}
 }
@@ -602,7 +686,28 @@ function updateNotes(t){
 window.onkeyup=e=>release(keys.indexOf(e.key.toLowerCase()))
 let fingers=new Map()
 c.oncontextmenu=e=>e.preventDefault()
-c.onpointerup=c.onpointercancel=e=>{let l=fingers.get(e.pointerId);fingers.delete(e.pointerId);if(![...fingers.values()].includes(l))release(l)}
+function pointerEnd(e){
+ const l=fingers.get(e.pointerId)
+ if(l===undefined)return
+ fingers.delete(e.pointerId)
+ if(![...fingers.values()].includes(l))release(l)
+}
+function pointerStart(e,l){
+ if(state!=='play'||demo||l<0||l>3)return
+ e.preventDefault()
+ try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+ fingers.set(e.pointerId,l)
+ hit(l)
+}
+for(const [i,pad] of padKeys.entries()){
+ pad.style.setProperty('--key',colors[i])
+ pad.onpointerdown=e=>pointerStart(e,i)
+ pad.oncontextmenu=()=>false
+ pad.onpointercancel=pad.onpointerup=pad.onlostpointercapture=pointerEnd
+}
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=pointerEnd
+window.addEventListener('pointerup',pointerEnd)
+window.addEventListener('pointercancel',pointerEnd)
 
 function pick(i=index){
  index=(i+library.length)%library.length
@@ -757,11 +862,11 @@ ac.resume();out=ac.createGain();out.gain.value=.66;out.connect(ac.destination)
 if(ac.createAnalyser){meter=ac.createAnalyser();meter.fftSize=256;meter.smoothingTimeConstant=.62;spectrum=new Uint8Array(meter.frequencyBinCount);out.connect(meter)}
 let data=practice||!current.file?trainingAudio:track
 if(!data){
- state='loading';menu.inert=true;song.disabled=mode.disabled=true;go.textContent='正在载入音乐…'
+ state='loading';fullscreenState();menu.inert=true;song.disabled=mode.disabled=true;go.textContent='正在载入音乐…'
  try{
   if(practice||!current.file)data=trainingAudio=await ac.decodeAudioData(await getSong())
   else data=track=await ac.decodeAudioData(await current.file.arrayBuffer())
- }catch(err){state='menu';practice=demo=false;go.textContent='解码失败，点击重试';return}
+ }catch(err){state='menu';fullscreenState();practice=demo=false;go.textContent='解码失败，点击重试';return}
  finally{menu.inert=false;song.disabled=mode.disabled=false}
  go.textContent='开始演奏'
 }
@@ -772,7 +877,7 @@ start=ac.currentTime+beat*4+.1
 startRound()
 if(practice)source.start(start,1.4,12)
 else source.start(start)
-step=-8;combo=max=score=0;counts=[0,0,0];feedback=null;fx=[];flash=[];state='play';menu.hidden=panel.hidden=true;pause.hidden=false}
+step=-8;combo=max=score=0;counts=[0,0,0];feedback=null;fx=[];flash=[];state='play';menu.hidden=panel.hidden=true;pause.hidden=false;resize()}
 function key(){return current.id+hard}
 function best(){try{return +localStorage.getItem(key())||0}catch{return 0}}
 function showMode(){
@@ -782,26 +887,30 @@ function showMode(){
 mode.onclick=()=>{hard=!hard;showMode()};pick()
 function dialog(end){
  resetShake();shakeButton.hidden=end
-panel.classList.toggle('full',end&&counts[2]===0);state=end?'end':'paused';pause.hidden=true;panel.hidden=false
+panel.classList.toggle('full',end&&counts[2]===0);state=end?'end':'paused';pause.hidden=true;panel.hidden=false;layoutControls()
 if(end){
  stopTrack();let old=out;setTimeout(()=>old.disconnect(),1200)
  if(!practice)try{localStorage.setItem(key(),Math.max(best(),score))}catch{}
 }else{pausedAt=ac.currentTime-start;ac.suspend()}
 let fc=counts[2]===0,rank=score>=950000?'S':score>=850000?'A':score>=700000?'B':'C'
 $('h1').textContent=end?(fc?'FULL COMBO!':'评级 '+rank):'暂停演奏'
-$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':'点按轨道或按 D F J K<br>长条按到尾端，零失误即可全连<br>单击 +1 能量　长按 +2　集满 8 点爆发'
+$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':(grip?'左手 D、F　右手 J、K':'点按轨道或按 D F J K')+'<br>长条按到尾端，零失误即可全连<br>单击 +1 能量　长按 +2　集满 8 点爆发'
 resume.textContent=end?(demo?'亲自练习':'再来一局'):'继续演奏'}
 pause.onclick=()=>dialog(false)
-resume.onclick=()=>{if(state==='end'){demo=false;begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false}}
-$('#again').onclick=()=>{stopTrack();out.disconnect();practice=demo=false;state='menu';menu.hidden=false;panel.hidden=true;showMode()}
+resume.onclick=()=>{if(state==='end'){demo=false;begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
+$('#again').onclick=()=>{stopTrack();out.disconnect();practice=demo=false;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
 $('#go').onclick=begin
 onkeydown=e=>{if(!lib.hidden){if(e.key==='Escape')$('#close').click();return}
+if(e.target===expand&&e.code==="Space"&&!expand.hidden)return
 if(state==='menu'&&library.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){pick(index+(e.key==="ArrowLeft"?-1:1));return}if(e.repeat||state==="loading")return;let l='dfjk'.indexOf(e.key.toLowerCase());if(l>=0)hit(l)
 if(e.code==='Space'||e.code==='Escape'){e.preventDefault();if(state==='play')dialog(false);else if(state==='paused'||state==='end')resume.click();else if(e.code==='Space')begin()}}
-window.onblur=()=>{held.clear();if(state==='play')dialog(false)}
+window.onblur=()=>{held.clear();fingers.clear();if(state==='play')dialog(false)}
 document.onvisibilitychange=()=>{if(document.hidden&&state==='play')dialog(false)}
 const width=()=>mobile?W:176
-c.onpointerdown=e=>{if(state!=="play")return;e.preventDefault();let x=(e.clientX-c.parentElement.getBoundingClientRect().left)/c.clientWidth*W,l=Math.floor((x-W/2)/width()*4+2);if(l>=0&&l<4){c.setPointerCapture(e.pointerId);fingers.set(e.pointerId,l);hit(l)}}
+c.onpointerdown=e=>{
+ const x=(e.clientX-screenRoot.getBoundingClientRect().left)/c.clientWidth*W
+ pointerStart(e,Math.floor((x-W/2)/width()*4+2))
+}
 let lobbyFloor=320
 function layoutLobby(){
  if(!mobile||menu.hidden)return
@@ -861,7 +970,13 @@ if(t<fireUntil){
 }
 if(lit)for(let k=0;k<8;k++)box(a+1,y-12*k-12,d-2,12,col+['88','77','66','55','44','33','22','11'][k])
 if(!mobile)for(let k=0;k<7;k++)box(a+d/2-1,32+(k*39+t*60)%(y-32),2,2,col+'32')
-if(mobile)phonePad(a,d,y,i,t,lit);else{box(a+3,y+8,d-6,26,lit?white:col);box(a+3,y+31,d-6,3,'#0005');label('DFJK'[i],a+d/2,y+26,16,ink)}
+if(grip){
+ const down=held.has(i)||!!lit
+ padKeys[i].classList.toggle('down',down)
+ box(a+3,y+8,d-6,23,down?white:col+'36')
+ box(a+3,y+8,d-6,2,col)
+ label('DFJK'[i],a+d/2,y+26,15,down?ink:col)
+}else if(mobile)phonePad(a,d,y,i,t,lit);else{box(a+3,y+8,d-6,26,lit?white:col);box(a+3,y+31,d-6,3,'#0005');label('DFJK'[i],a+d/2,y+26,16,ink)}
 }
 if(practice||t<0)for(let i=Math.ceil(t/beat);i<t/beat+5;i++)box(x, y-(i*beat-t)*speed,w,1,'#ffffff22')
 box(x,y-5,w,11,'#fff5dd32');box(x,y-1,w,3,white)
