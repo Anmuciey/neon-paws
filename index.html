@@ -4566,7 +4566,7 @@ function pick(i=index){
  if(current!==library[index])track=null
  current=library[index];planWarmup();$('#prev').hidden=$('#next').hidden=library.length<2
  $('#title').textContent=current.name
- $('#info').textContent=(current.src?current.artist.split(' · ')[0]+' · ':'')+(index+1)+' / '+library.length+' · '+clock(current.duration)
+ showSongInfo()
  mapSwitch.hidden=!current.fine
  $('#stage').textContent='舞台　'+stages[stage]+''
  go.textContent='开始演奏'
@@ -4957,82 +4957,157 @@ function showLoad(text,onRetry=null){
 }
 function hideLoad(){loader.hidden=true;retryAction=null}
 retryMusic.onclick=()=>{const action=retryAction;hideLoad();action?.()}
+function showSongInfo(){
+ const songNo=(index+1)+' / '+library.length
+ const job=download?.song===current?download:null
+ const ready=(index===0?trainingAudio:track)||job?.ready
+ const status=ready?'已就绪':job?.busy?'预载 '+job.percent()+'%':''
+ const artist=current.src?current.artist.split(' · ')[0]+' · ':''
+ $('#info').textContent=artist+(status||songNo)+' · '+clock(current.duration)
+}
 function planWarmup(){
  clearTimeout(preloadTimer)
  if(download&&download.song!==current){download.abort();download=null}
  if(!onlineSong(current)||navigator.connection?.saveData||(index===0?trainingAudio:track))return
  preloadTimer=setTimeout(()=>{
-  if(state==='menu'&&onlineSong(current))chooseAudio(current).ensure(false).catch(()=>{})
- },240)
+  if(state==='menu'&&loader.hidden&&onlineSong(current))chooseAudio(current).ensure().catch(()=>{})
+ },700)
+}
+// Only bundled songs on the public site have a second, version-pinned source.
+const mirrorRoot=typeof Promise.any==='function'&&location.hostname==='anmuciey.github.io'?'https://raw.githubusercontent.com/Anmuciey/neon-paws/95f69dd1b27624b6f03edd4c670ea1635ae7c61a/':''
+async function receiveSong(url,signal,buffer,from,onData){
+ const size=buffer.length
+ const headers=from?{Range:'bytes='+from+'-'+(size-1)}:{}
+ const res=await fetch(url,{headers,signal})
+ if(res.status===206){
+  if(res.headers.get('Content-Range')!=='bytes '+from+'-'+(size-1)+'/'+size)throw Error('range')
+ }else if(res.status===200)from=0
+ else throw Error('HTTP '+res.status)
+ const take=chunk=>{
+  if(signal.aborted||from+chunk.length>size)throw Error('invalid transfer')
+  buffer.set(chunk,from);from+=chunk.length;onData(from)
+ }
+ if(res.body?.getReader){
+  const reader=res.body.getReader()
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   take(value)
+  }
+ }else take(new Uint8Array(await res.arrayBuffer()))
+ if(from!==size)throw Error('incomplete')
+ return buffer
+}
+async function transferSong(q){
+ const primary=new AbortController(),backup=new AbortController()
+ const {src}=q.song,size=q.plan.size
+ let startBackup,watch,slowCheck,probeTimer,compareTimer,started=false
+ let first=q.count,second=0,mark=first,primaryFailed=false
+ const pending=new Promise(resolve=>{startBackup=resolve})
+ const cancel=()=>{primary.abort();backup.abort();if(mirrorRoot)startBackup(false)}
+ q.cancel=cancel
+ function watchStall(ctrl,timer){
+  clearTimeout(timer)
+  return setTimeout(()=>ctrl.abort(),16500)
+ }
+ function tryBackup(){
+  if(!mirrorRoot||started||q.cancelled)return
+  started=true
+  clearInterval(slowCheck)
+  compareTimer=setTimeout(()=>{
+   if(primaryFailed||backup.signal.aborted)return
+   if(second>first)primary.abort()
+   else backup.abort()
+  },5500)
+  startBackup(true)
+ }
+ // A normal connection uses a single request. Limit speculative traffic to slow starts.
+ if(mirrorRoot&&!navigator.connection?.saveData){
+  slowCheck=setInterval(()=>{
+   if(first<size*.35&&first-mark<640*1024)tryBackup()
+   mark=first
+  },4000)
+ }
+ watch=watchStall(primary)
+ const direct=receiveSong('./'+src,primary.signal,q.bytes,first,n=>{
+  watch=watchStall(primary,watch)
+  first=Math.max(first,n)
+  q.count=Math.max(q.count,first);q.update()
+  if(started&&first-second>256*1024&&first>mark+640*1024)backup.abort()
+ }).catch(err=>{
+  primaryFailed=true
+  tryBackup()
+  throw err
+ }).finally(()=>clearTimeout(watch))
+ const fallback=pending.then(async go=>{
+  if(!go||backup.signal.aborted)throw Error('cancelled')
+  // Keep the two streams independent. A failed route cannot corrupt the winner.
+  probeTimer=watchStall(backup)
+  const bytes=new Uint8Array(size)
+  return receiveSong(mirrorRoot+src,backup.signal,bytes,0,n=>{
+   probeTimer=watchStall(backup,probeTimer)
+   second=n
+   if(!primaryFailed&&second>first+128*1024)primary.abort()
+   if(second>q.count){q.count=second;q.update()}
+  }).finally(()=>{clearTimeout(probeTimer);clearTimeout(compareTimer)})
+ })
+ try{
+  q.bytes=await (mirrorRoot?Promise.any([direct,fallback]):direct)
+  q.count=size
+ }catch(err){
+  q.count=first<size?first:0
+  throw err
+ }finally{
+  cancel();clearTimeout(watch);clearTimeout(probeTimer);clearInterval(slowCheck);clearTimeout(compareTimer)
+  q.cancel=null
+ }
 }
 function chooseAudio(s){
  if(download?.song===s)return download
  download?.abort()
- const plan=plans[s.src],prefix=plan.prefix
- const key='./'+s.src+'?mp3='+plan.size
- const q={song:s,plan,prefix,count:0,bytes:new Uint8Array(plan.size),busy:null,error:null,
-  abort(){q.cancelled=true;q.control?.abort()},
+ const plan=plans[s.src],key='./'+s.src+'?mp3='+plan.size
+ const q={song:s,plan,count:0,bytes:new Uint8Array(plan.size),busy:null,ready:false,
+  abort(){q.cancelled=true;q.cancel?.()},
+  percent(){return Math.min(99,Math.floor(100*q.count/plan.size))},
   update(){
-   if(download!==q)return
-   if(state==='loading'&&!loader.hidden&&!retryAction){
-    const end=plan.size
-    const pct=Math.floor(100*Math.min(1,q.count/end))
-    if(pct<100)setLoad('下载整首歌曲 · '+pct+'%',pct)
+   if(download!==q||q.cancelled)return
+   const pct=q.percent()
+   if(state==='menu'){
+    const label=q.ready?'ready':q.busy?pct:'idle'
+    if(q.label!==label){q.label=label;showSongInfo()}
    }
-
+   else if(state==='loading'&&!loader.hidden&&!retryAction&&!q.ready)setLoad('下载整首歌曲 · '+pct+'%',pct)
   },
-  ensure(full){
+  ensure(){
    if(q.cancelled)return Promise.reject(Error('cancelled'))
-   if(q.busy)return q.busy.then(()=>q.ensure(full))
-   if(q.count===plan.size||(!full&&q.count>=prefix))return Promise.resolve()
-   q.error=null
-   q.busy=q.fill(full).catch(err=>{q.error=err;throw err}).finally(()=>{q.busy=null})
+   if(q.ready)return Promise.resolve()
+   if(!q.busy){
+    q.busy=q.fill().finally(()=>{q.busy=null;q.update()})
+    q.update()
+   }
    return q.busy
   },
-  async fill(full){
+  async fill(){
    if(!q.checked){
     q.checked=true
     const bytes=await localAsset(key)||await localAsset(key+'-intro')
-    if(bytes&&(bytes.byteLength===plan.size||bytes.byteLength===prefix)){
-     q.bytes.set(new Uint8Array(bytes));q.count=bytes.byteLength;q.update()
+    if(bytes&&(bytes.byteLength===plan.size||bytes.byteLength===plan.prefix)){
+     q.bytes.set(new Uint8Array(bytes));q.count=bytes.byteLength
+     if(q.count===plan.size){q.ready=true;return}
+     q.update()
     }
    }
-   const stop=full?plan.size:prefix
-   if(q.count>=stop||q.cancelled)return
-   const from=q.count,control=q.control=new AbortController()
-   let timer
-   function watchdog(){clearTimeout(timer);timer=setTimeout(()=>control.abort(),16500)}
-   watchdog()
-   try{
-    const res=await fetch('./'+s.src,{headers:{Range:'bytes='+from+'-'+(stop-1)},signal:control.signal})
-    if(q.cancelled)return
-    const range=res.headers.get('Content-Range')
-    if(res.status===206&&range!=='bytes '+from+'-'+(stop-1)+'/'+plan.size)throw Error('range')
-    if(res.status!==200&&res.status!==206)throw Error('HTTP '+res.status)
-    let at=res.status===200?0:from
-    const end=res.status===200?plan.size:stop
-    const take=bytes=>{
-     if(at+bytes.length>end)throw Error('size')
-     q.bytes.set(bytes,at);at+=bytes.length
-     q.count=Math.max(q.count,at);q.update()
-    }
-    if(res.body?.getReader){
-     const reader=res.body.getReader()
-     while(at<end){
-      const {done,value}=await reader.read()
-      if(done)break
-      watchdog();take(value)
-     }
-    }else take(new Uint8Array(await res.arrayBuffer()))
-    if(at!==end)throw Error('incomplete')
-    if(end===plan.size)await localAsset(key,q.bytes)
-    else await localAsset(key+'-intro',q.bytes.slice(0,prefix))
-   }finally{clearTimeout(timer)}
+   if(q.cancelled)throw Error('cancelled')
+   await transferSong(q)
+   if(q.cancelled)throw Error('cancelled')
+   await localAsset(key,q.bytes)
+   q.ready=true
   }
  }
  download=q
  return q
 }
+
 // Prepare the whole track and the chosen pilot before scheduling the count-in.
 let loadingArt=null
 function stopArt(){
@@ -5071,7 +5146,7 @@ if(!data||needArt){
    if(live){
     const job=chooseAudio(audioSong)
     job.update()
-    await job.ensure(true)
+    await job.ensure()
     if(id!==attempt)return
     if(job.count!==job.plan.size)throw Error('incomplete')
     bytes=job.bytes.buffer;download=null
@@ -5123,7 +5198,7 @@ $('#cancelMusic').onclick=()=>{
  ++attempt;stopArt()
  if(state==='loading'){out.disconnect();download?.abort();download=null}
  demo=manualDual=false;trip=null;state='menu';menu.inert=false;panel.hidden=true;menu.hidden=false
- song.disabled=mode.disabled=false;hideLoad();fullscreenState();resize();showMode()
+ song.disabled=mode.disabled=false;hideLoad();fullscreenState();resize();showMode();showSongInfo()
 }
 function key(){return scoreKey(current)}
 function best(){try{return +localStorage.getItem(key())||0}catch{return 0}}
@@ -5157,7 +5232,7 @@ if(!demo&&errors.length>=6){let e=median(errors);$('p').innerHTML+='<br>命中�
 resume.textContent=end?(demo?'重看演示':'再来一局'):'继续演奏'}
 pause.onclick=()=>dialog(false)
 resume.onclick=()=>{if(state==='end'){begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
-$('#again').onclick=()=>{stopTrack();out.disconnect();demo=manualDual=false;trip=null;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
+$('#again').onclick=()=>{stopTrack();out.disconnect();demo=manualDual=false;trip=null;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode();showSongInfo()}
 $('#go').onclick=()=>{manualDual=false;begin()}
 dual.onclick=()=>{if(state==='menu'&&lib.hidden){manualDual=true;begin()}}
 onkeydown=e=>{
