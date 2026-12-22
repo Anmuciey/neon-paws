@@ -42,7 +42,7 @@ button:hover{filter:brightness(1.22)}
 @media(max-aspect-ratio:1/1){#lib,#prev,#next,#browse,#stage{font-size:3.5cqw}#song{font-size:4.4cqw}#menu{gap:2cqw;padding:3cqw;bottom:3%}#lib header{gap:.55em}.entry button:first-child{font-size:1em}#lib button{padding:.7em}}
 #menu{gap:.72cqw}
 #mode{font-size:1.27cqw;padding:.52em 0}
-#training,#watch,#effects{background:#432b66;color:#ffeab4;box-shadow:none;flex:1;padding:.62em .15em;font-size:1.31cqw;letter-spacing:0}
+#watch,#effects{background:#432b66;color:#ffeab4;box-shadow:none;flex:1;padding:.62em .15em;font-size:1.31cqw;letter-spacing:0}
 #watch{background:#63325f;color:#ffc1df}
 #effects{color:#99ffeb}
 #panel.full{background:radial-gradient(ellipse at center,#1d104ccc,#1a103699 65%,#26114066)}
@@ -52,7 +52,7 @@ button:hover{filter:brightness(1.22)}
 #panel.full:before,#panel.full:after{content:"✦　★　✧　★　✦";position:absolute;top:5%;color:#ffd979;font-size:2.7cqw;animation:sway 1.2s infinite alternate;pointer-events:none}
 #panel.full:after{top:auto;bottom:4%;color:#87ffef}
 @keyframes sway{to{transform:translateY(.45em) scale(1.17)}}
-@media(max-aspect-ratio:1/1){#mode,#training,#watch,#effects{font-size:3.25cqw}#menu{gap:1.8cqw}#panel.full h1{font-size:10cqw}#panel.full:before,#panel.full:after{font-size:6cqw}#pause{top:1%;padding:.2em .5em}}
+@media(max-aspect-ratio:1/1){#mode,#watch,#effects{font-size:3.25cqw}#menu{gap:1.8cqw}#panel.full h1{font-size:10cqw}#panel.full:before,#panel.full:after{font-size:6cqw}#pause{top:1%;padding:.2em .5em}}
 @media(prefers-reduced-motion: reduce){#panel.full h1,#panel.full:before,#panel.full:after{animation:none}}
 #restore{background:#53367a;color:#a3fffa}
 #info{letter-spacing:.03em!important}
@@ -73,7 +73,7 @@ body{height:100vh;height:100dvh;margin:0}
  #menu{width:94%;left:3%;bottom:2.2%;gap:min(1.65cqw,1vh);padding:2.5cqw}
  #title{font-size:clamp(16px,5cqw,26px)}
  #info,#menu small{font-size:clamp(12px,3.2cqw,17px)}
- #prev,#next,#stage,#browse,#training,#effects,#watch,#mode{font-size:clamp(12px,3.45cqw,20px);min-height:min(42px,6.4dvh);letter-spacing:0}
+ #prev,#next,#stage,#browse,#effects,#watch,#mode{font-size:clamp(12px,3.45cqw,20px);min-height:min(42px,6.4dvh);letter-spacing:0}
  #go{font-size:clamp(18px,5cqw,26px)}
  #pause{min-width:40px;min-height:38px;right:2%;top:.6%;font-size:18px;padding:0}
  #lib{font-size:clamp(14px,3.65cqw,19px);padding:3%;gap:1em}
@@ -112,7 +112,7 @@ main.wide #panel{gap:3.4dvh;font-size:clamp(12px,4dvh,20px)}
 main.wide #panel h1{font-size:9dvh}
 main.wide #panel p{padding:.45em 1em}
 main.wide #panel.full:before,main.wide #panel.full:after{display:none}
-main.grip #mode{font-size:clamp(10px,2.88dvh,14px);letter-spacing:0}
+main.grip #mode{font-size:clamp(10px,min(2.88dvh,1.45cqw),14px);letter-spacing:0}
 main.grip #desktop,main.grip #touch{display:none}
 #thumbHint{display:none}
 main.grip #thumbHint{display:inline}
@@ -165,29 +165,19 @@ main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
 #typeLayer{position:absolute;inset:0;pointer-events:none;image-rendering:auto}
 #menu #journey button{flex:1;font-size:clamp(11px,1.51cqw,22px);padding:.44em 0;letter-spacing:0;background:#533774;color:#ffebcf;box-shadow:0 .15em #160e2d,inset 0 0 0 .1em #9868b3}
 #menu #journey #campaign[aria-pressed=true]{color:#3c1438;background:#ff92ad;box-shadow:inset 0 .16em #ffd2d4,0 .17em #aa487c}
-#menu #journey #trial{color:#ffde8b}
-#menu #trial:disabled{opacity:.65}
 #panel.adventure p{font-size:clamp(11px,min(3.1dvh,3.75vw),20px);line-height:1.6;padding:.55em 1em}
 @media(max-aspect-ratio:1/1){#menu #journey button{font-size:clamp(12px,3.65cqw,18px);min-height:min(40px,5.6dvh)}}
 @media(orientation:landscape) and (max-height:500px){main.grip #menu{gap:.77dvh}#menu #journey button{min-height:6.4dvh;padding:.3em 0;font-size:clamp(10px,3.2dvh,15px)}}
-#menu #journey{gap:1.8%}
-#menu #journey #campaign{flex:1.13}
+#menu #journey{gap:3%}
+#menu #journey button{min-width:0;white-space:nowrap}
 #menu #journey #cinema{color:#8affe9;background:#283561;box-shadow:inset 0 0 0 .12em #3da9ae,0 .15em #160e2d}
-#menu #journey button{font-size:clamp(10px,1.33cqw,22px);white-space:nowrap}
 #menu #cinema:disabled{opacity:.55}
-@media(max-aspect-ratio:1/1){#menu #journey button{font-size:clamp(10px,3.1cqw,18px)}}
-@media(orientation:landscape) and (max-height:500px){#menu #journey button{font-size:clamp(9px,3.05dvh,14px)}}
-#menu #journey{gap:1.2%}
-#menu #journey #duelNow{color:#ffe3b4;background:#853152;box-shadow:inset 0 0 0 .11em #fc8c88,0 .15em #160e2d}
-#menu #journey button{min-width:0;letter-spacing:0;font-size:clamp(9px,1.31cqw,20px)}
-@media(max-aspect-ratio:1/1){#menu #journey button{font-size:clamp(10px,3.17cqw,18px)}}
-@media(orientation:landscape) and (max-height:500px){#menu #journey button{font-size:clamp(9px,2.98dvh,13px)}}
 </style><main><canvas></canvas><canvas id=typeLayer aria-hidden=true></canvas>
 <section id=menu>
 <div class=bar><button id=prev>上首</button><button id=song><span id=title></span><em id=info></em></button><button id=next>下首</button></div>
 <div class=bar><button id=browse>曲库 / ＋导入</button><button id=stage></button></div>
-<div class=bar id=journey><button id=campaign title="切换冒险或经典模式">◆ 冒险模式</button><button id=trial title="从歌曲尾段开始，体验完整冒险，不计纪录">抢猫试玩 ▶</button><button id=cinema title="自动演奏恶龙入侵至追逐开场，不计纪录">转场演示</button><button id=duelNow title='直接试玩击回龙息和最终连打'>决战试玩</button></div>
-<button id=mode></button><div id=launch class=bar><button id=go>开始演奏</button><button id=dual aria-label="双手模式，直接开始演奏">双手模式</button></div><div class=bar><button id=training>12 秒练习</button><button id=watch>三段演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
+<div class=bar id=journey><button id=campaign title="切换冒险或经典模式">◆ 冒险模式</button><button id=cinema title="自动演奏恶龙入侵至追逐开场，不计纪录">转场演示</button></div>
+<button id=mode></button><div id=launch class=bar><button id=go>开始演奏</button><button id=dual aria-label="双手模式，直接开始演奏">双手模式</button></div><div class=bar><button id=watch>三段演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
 <section id=lib hidden><header><strong>我的曲库</strong><button id=restore>载入已保存</button><button id=add>＋ 导入歌曲</button><button id=close>返回大厅</button></header>
 <input hidden id=files type=file multiple accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4">
 <div id=list></div><label><input type=checkbox id=save>在此浏览器保存新导入的歌曲（仅本机）</label>
@@ -612,7 +602,7 @@ function burstFX(x,y,d,t){
 }
 function phoneStats(t,h){
  const fire=t<fireUntil,progress=remaining(t),hot=hotColor[tier],pulse=decay(t-impact,.2)
- const name=practice?(demo?'全连演示':'长按练习'):current.name
+ const name=demo?'三段演示':current.name
  g.save()
  const k=Math.min(.96,h/235)
  g.translate(10,Math.floor((h-201*k)*.52));g.scale(k,k)
@@ -651,7 +641,7 @@ function phoneStrip(t,top){
  if(tier===3&&t-burst<1.28){message='全屏点按';col=gold}
  else if(n&&!n.free){message='按住 '+keys[n.lane].toUpperCase();col=colors[n.lane]}
  else if(feedback&&t-feedback.t<.43){message=feedback.v===2&&feedback.tail?'长按中断':['PERFECT','GOOD','MISS'][feedback.v];col=[gold,mint,pink][feedback.v]}
- else{message=fire?stageName[tier]:practice?'长条按到底':hard?'挑战':'轻松';col=fire?gold:mint}
+ else{message=fire?stageName[tier]:demo?'长条按到底':hard?'挑战':'轻松';col=fire?gold:mint}
  pop(message,W/2,top+25,16+Math.round(pulse*3),col)
  box(0,top+35,W,3,'#402458');box(0,top+35,W*clamp(t/duration),3,fire?gold:mint)
 }
@@ -666,7 +656,7 @@ function phonePad(a,d,y,i,t,lit){
 
 function leftPanel(t){
  const fire=t<fireUntil,pc=remaining(t),hot=hotColor[tier],pulse=decay(t-impact,.2)
- const intact=!counts[2],name=practice?(demo?'全连演示':'长按练习'):current.name
+ const intact=!counts[2],name=demo?'三段演示':current.name
  if(!mobile){
   g.save()
   if(grip){g.translate((W-176)/4-66,-7);g.scale(.91,.92)}
@@ -694,7 +684,7 @@ function leftPanel(t){
    if(!grip)pop(['','一阶段','二阶段','全屏点按'][tier],right,78,10,white)
   }
   else if(demo)pop('AUTO PLAY',right,grip?28:62,grip?11:13,mint)
-  if(!fire&&!grip&&t>=0&&practice&&t-stamp>.65)pop('长条按到底',right,81,10,white)
+  if(!fire&&!grip&&t>=0&&demo&&t-stamp>.65)pop('长条按到底',right,81,10,white)
 
  }
 }
@@ -741,7 +731,7 @@ if(!home&&warning(t)){
  intrusion(t,H,floor);return
 }
 if(!home){concert(t,floor,H);if(tier>=2)rushSky(t,H,floor)}
-let x=mobile?(home?(lobbyFloor<340?270:204):263):(grip&&!home?W-(W-176)/4:W*(home?.762:.844)),s=mobile?(home?Math.max(3,Math.min(7,Math.floor((lobbyFloor<340?lobbyFloor-28:lobbyFloor-152)/24))):4):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
+let x=mobile?(home?(lobbyFloor<310?277:242):263):(grip&&!home?W-(W-176)/4:W*(home?.814:.844)),s=mobile?(home?Math.max(3,Math.min(7,Math.floor((lobbyFloor<310?Math.min(126,lobbyFloor-28):lobbyFloor-152)/24))):4):home?5:4,y=floor-24*s,bob=Math.round(home?4*pulse:3*energy+2*pulse)
 for(let i=0;i<31;i++){let a=x+5*s+i,b=floor-10-(i/31)**3*(20+8*Math.sin(t*4));box(a,b,11,12,ink);box(a+2,b+2,7,8,'#e0b7cc')}
 if(!home&&tier>=2)wings(x,y+bob,t)
 cat.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!=' ')box(x+(i-11)*s,y+j*s+(j<17?bob:0),s,s+(j==16?3:0),{'#':j==11&&t%4<.12?white:ink,w:white,p:pink,m:mint,s:'#e0b7cc'}[v])}))
@@ -750,12 +740,13 @@ deck(x,floor-6,t,home?pulse:energy)
 if(!home){mascot(x,y+bob,s,t,pulse);crowd(t,grip?H-57:H)}
 
 if(home){
-let s=mobile?(lobbyFloor<340?6:Math.min(9,Math.floor(lobbyFloor/43))):grip?4:5
+lobbyPilot(t,floor,pulse)
+let s=mobile?(lobbyFloor<310?(lobbyFloor<150?4:5):Math.min(9,Math.floor(lobbyFloor/43))):grip?4:5
 if(mobile){
- let center=lobbyFloor<340?92:180
- logo(center-11.5*s,lobbyFloor<340?Math.max(10,lobbyFloor/2-52):17,s)
- for(let dir of [-1,1])star(center+dir*(s*11.5+11),lobbyFloor<340?lobbyFloor/2:78+Math.sin(t*3)*5,4,white)
- for(let j=0;j<12;j++){
+ let center=lobbyFloor<310?73:180
+ logo(center-11.5*s,lobbyFloor<310?Math.max(24,lobbyFloor/2-38):17,s)
+ for(let dir of [-1,1])star(center+dir*(s*11.5+11),lobbyFloor<310?lobbyFloor/2:78+Math.sin(t*3)*5,4,white)
+ for(let j=0;j<(lobbyFloor<310?3:6);j++){
   let d=6+Math.abs(Math.sin(t*4+j*.8))*18
   for(let a of [13+j*6,343-j*6])box(a,lobbyFloor+18-d,4,d,colors[j%4])
  }
@@ -774,8 +765,8 @@ const hz=n=>440*2**((n-69)/12)
 let phase=0
 function countIn(audioStart){
  phase=0
- if(!practice&&current.file&&!current.maps.lead)return
- const origin=practice?0:current.file?current.maps.lead[1]:-.04
+ if(!demo&&current.file&&!current.maps.lead)return
+ const origin=demo?0:current.file?current.maps.lead[1]:-.04
  phase=origin-beat*Math.ceil(origin/beat)
  for(let i=-4;i<0;i++)tone(audioStart+phase+i*beat,800,.08,.08,'sine')
 }
@@ -788,7 +779,7 @@ function scoreKey(s){return s.id+hard+(campaign?'-rescue3':'')+(!s.file&&grid?'-
 const library=[{id:'yorushika-4-v1-',name:'だから僕は音楽を辞めた',artist:'ヨルシカ · Yorushika - Moonlight',duration:246.21,maps:charts}]
 let index=0,current=library[0],stage=0,busy=false
 const stages=['霓虹天台','星海列车','雨夜都市','落日海岸','葡萄庄园'],lib=$('#lib'),list=$('#list'),statusLine=$('#status'),clock=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0')
-let practice=false,demo=false,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+let demo=false,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 let gauge=0,fireUntil=-100,burst=-100,impact=-100,lastStrike=[],holds=[],lastFC=-100,stamp=-100,drums=0,prevBass=0,pausedAt=0
 let held=new Set(),playedHolds=0
 const keys='dfjk',clamp=v=>Math.min(1,Math.max(0,v)),decay=(age,span)=>age<0?0:clamp(1-age/span)
@@ -832,8 +823,7 @@ function shakeFrame(t){
 
 function toggleFX(){effects.textContent=reduced?'特效 · 柔和':'特效 · 燃动'}
 toggleFX();effects.onclick=()=>{reduced=!reduced;setShake(!reduced);toggleFX()}
-$('#training').onclick=()=>{practice=true;demo=false;begin()}
-$('#watch').onclick=()=>{practice=true;demo=true;begin()}
+$('#watch').onclick=()=>{if(state==='menu'&&lib.hidden){demo=true;begin()}}
 const tune=$('#tune'),editTime=$('#editTime'),timeValue=$('#timeValue'),mapSwitch=$('#mapSwitch'),tap=$('#tap'),tip=$('#tip')
 let grid=true,delay=0,clickBus=null,clickStart=0,clickTimer=0,taps=new Map(),errors=[]
 try{delay=Math.max(-250,Math.min(350,Number(localStorage.getItem('neonDelay2'))||0))}catch{}
@@ -909,7 +899,7 @@ function planHolds(arr,limit,expert){
 }
 function mapForPlay(){
  let arr
- if(practice){
+ if(demo){
   duration=12
   arr=[[0,1,2],[3,2],[5,3],[7,0,2],[10,1],[12,2],[14,3,2],[17,0],[19,1],[20,2],[21,3],[22,1,2]].map(([q,l,h=0])=>({t:q*beat,lane:l,end:(q+h)*beat}))
  }else{
@@ -1000,11 +990,10 @@ window.addEventListener('pointerdown',e=>{
 
 // Use the decoded recording as the clock. Only the cutscene and the free finale
 // replace chart events. Every playable enemy keeps its original attack time.
-function routeFor(raw,duration,buffer,stock,preview=false,period=.48){
+function routeFor(raw,duration,buffer,stock,period=.48){
  if(raw.length<6)return null
  const first=raw[0].t,last=raw[raw.length-1].t
- const trackStart=preview?Math.max(0,last-82):0
- const start=Math.max(trackStart,first),span=last-start
+ const start=first,span=last-first
  if(span<8)return null
  const energy=[],step=.125
  // A lightweight envelope, including audio in both channels. No new FFT pass.
@@ -1037,16 +1026,16 @@ function routeFor(raw,duration,buffer,stock,preview=false,period=.48){
   }
   return result
  }
- const custom=stock&&!preview
- const show=custom?123.32:preview?near(start+span*.123,start+span*.117,start+span*.139):near(start+span*.516,start+span*.5,start+span*.534)
- const warn=Math.max(start,show-Math.min(5.76,span*(preview?.11:.08)))
- const take=custom?136.76:near(start+span*(preview?.314:.573),preview?start+span*.28:start+span*.548,preview?start+span*.343:start+span*.59,true)
- const aim=take+Math.min(7,span*(preview?.172:.109))
+ const custom=stock
+ const show=custom?123.32:near(start+span*.516,start+span*.5,start+span*.534)
+ const warn=Math.max(start,show-Math.min(5.76,span*.08))
+ const take=custom?136.76:near(start+span*.573,start+span*.548,start+span*.59,true)
+ const aim=take+Math.min(7,span*.109)
  const road=custom?143.96:near(aim,aim-Math.min((aim-take)*.11,.30),aim+Math.min((aim-take)*.08,.30))
- const firstRun=road+Math.min(1.38,span*(preview?.034:.033))
+ const firstRun=road+Math.min(1.38,span*.033)
  const finish=custom?242.36:last
- const battleAnchor=custom?finish:near(last-Math.min(14,span*(preview?.18:.082)),last-Math.min(18,span*(preview?.215:.098)),last-Math.min(9,span*(preview?.149:.068)))
- let fight=custom?203:near(battleAnchor-Math.min(29,span*(preview?.224:.105)),Math.max(firstRun+.35,battleAnchor-Math.min(35,span*(preview?.263:.131))),battleAnchor-Math.min(19,span*(preview?.19:.078)),true)
+ const battleAnchor=custom?finish:near(last-Math.min(14,span*.082),last-Math.min(18,span*.098),last-Math.min(9,span*.068))
+ let fight=custom?203:near(battleAnchor-Math.min(29,span*.105),Math.max(firstRun+.35,battleAnchor-Math.min(35,span*.131)),battleAnchor-Math.min(19,span*.078),true)
  // Keep the chase and armour entrance on their original beats. Reserve the final
  // 15 beats of Moonlight for tapping. Short imports keep their shorter ending.
  const rage=custom?235.16:finish-battleAnchor<=7.32?battleAnchor:
@@ -1061,7 +1050,6 @@ function routeFor(raw,duration,buffer,stock,preview=false,period=.48){
  let unit=[-1,-1],armour=0
  for(const origin of raw){
   const n={...origin}
-  if(n.t<trackStart)continue
   if(n.t>=rage-.001){cues.push(n.t);continue}
   if(n.t>=rage-.19)continue
   if(n.t>=take-.20&&n.t<firstRun-.001)continue
@@ -1141,7 +1129,7 @@ function routeFor(raw,duration,buffer,stock,preview=false,period=.48){
  }
  roars.sort((a,b)=>a.at-b.at)
  const sequence=[warn,show,...[2,5,7,9,12,14].map(i=>take+(road-take)*i/16),road]
- return {warn,shells:playable.filter(n=>n.boss),scorch,blast,salvos,roars,nextRoar:0,beast:null,hits:[],sequence,nextCue:0,recoil:-100,show,take,firstRun,road,fight,rage,finish,curtain,trackStart,playable,cues,armour,damage:0,
+ return {warn,shells:playable.filter(n=>n.boss),scorch,blast,salvos,roars,nextRoar:0,beast:null,hits:[],sequence,nextCue:0,recoil:-100,show,take,firstRun,road,fight,rage,finish,curtain,trackStart:0,playable,cues,armour,damage:0,
   charge,finals,smacks:[],unlock:-100,location:-1,bang:-1,reward:0,shield:0,crack:-100,slaps:0,heavy:0,slug:-100,events:[],streak:[],great:0,chapter:0,lastStrike:-100,grade:0,swipe:1,beatIndex:-1}
 }
 
@@ -1350,8 +1338,8 @@ function jetBoot(x,y,c,near){
  box(-6,3,15,1,c);box(-7,-2,3,3,dark);box(-7,-1,3,1,c);box(-3,-2,3,2,gold)
  g.restore()
 }
-function ribbon(t,b,mode,still){
- const span=still?38:48
+function ribbon(t,b,mode,still,lobby){
+ const span=lobby?26:still?38:48
  for(let j=0;j<2;j++){
   const n=j?9:11,flow=[]
   for(let i=0;i<=n;i++){
@@ -1373,7 +1361,7 @@ function ribbon(t,b,mode,still){
 }
 function pilotHead(t,c,pose,ouch,act,pulse){
  // Shoulder-length ice hair with independently swinging ends.
- const blink=mod(t,3.83)<.075,wear=!pose||pose.band
+ const blink=mod(t+.45,3.83)<.075,wear=!pose||pose.band
  const wave=Math.round(Math.cos(t*(pose?6:15))*1.7),dash=!pose&&act!=='win'
  const skin='#ffddb5',light='#fff0d1',rose='#ef928d'
  poly(dark,-18,-1,-15,-10,-5,-17,8,-16,16,-9,17,-2,14,2,16,5,11,12,-9,13,-20,10,-17,6,-25,6+wave)
@@ -1438,7 +1426,56 @@ function coat(c){
  disc(-7,-29,6,dark);disc(-7,-29,4,'#8375bf')
  box(-10,-32,6,2,white);box(-10,-28,7,2,c)
 }
-function runner(x,floor,s,t,act='run',age=1,air=false,mode=0,pose=null){
+// A pilot owns the drawing of every pose. The chart, controls and scoring are shared.
+const pilotRoster=[
+ {id:'lain',name:'Lain',color:mint,draw:drawLain}
+]
+let activePilot=pilotRoster[0]
+const cyclePilot=pilotRoster.length>1?document.createElement('button'):null
+function selectPilot(pilot){
+ activePilot=pilot
+ menu.setAttribute('aria-label','演奏大厅 · 主角 '+pilot.name)
+ if(cyclePilot){
+  cyclePilot.textContent=pilot.name+' ›'
+  cyclePilot.setAttribute('aria-label','切换主角，当前为 '+pilot.name)
+ }
+}
+if(cyclePilot){
+ cyclePilot.id='pilot'
+ cyclePilot.title='切换主角'
+ cyclePilot.onclick=()=>{
+  if(state!=='menu')return
+  selectPilot(pilotRoster[(pilotRoster.indexOf(activePilot)+1)%pilotRoster.length])
+  try{localStorage.setItem('npPilot',activePilot.id)}catch{}
+ }
+ $('#journey').insertBefore(cyclePilot,$('#cinema'))
+ try{activePilot=pilotRoster.find(p=>p.id===localStorage.getItem('npPilot'))||activePilot}catch{}
+}
+selectPilot(activePilot)
+function runner(...pose){activePilot.draw(...pose)}
+function lobbyPilot(t,floor,pulse){
+ const compact=mobile&&floor<310
+ const x=Math.round(mobile?(compact?178:102):W*(grip?.61:.585))
+ const scale=mobile?(compact?Math.min(1.13,(floor-48)/72):Math.min(1.83,(floor-153)/81)):(grip?1.25:1.47)
+ const accent=activePilot.color,w=compact?26:35
+ const y=floor-6,move=reduced?0:Math.sin(t*3)
+ // An illuminated riser and a floating name tag keep the player distinct from the DJ.
+ box(x-w-3,y+3,2*w+6,10,dark);box(x-w,y+4,2*w,7,'#523771')
+ box(x-w,y+3,w*2,2,accent)
+ box(x-w+4,y+5,w*2-8,1,'#8e70b7')
+ for(let d of [-1,1])for(let i=0;i<3;i++)box(x+d*(w-6-i*5)-1,y+8,3,2,i<1+pulse*2?accent:'#40305f')
+ runner(x,y+1+move*.65,scale,t,'ready',1,false,0,{handX:-9+move*2,handY:-26+move*2,drop:0,look:.15+pulse*.16,band:true,lobby:true})
+ const tagY=Math.round(y-70*scale-18+move*1.4),size=compact?12:mobile?15:13
+ const width=Math.max(27,Math.ceil(activePilot.name.length*size*.35+10))
+ box(x-width-2,tagY-13,2*width+4,21,dark)
+ box(x-width,tagY-11,width*2,17,'#292049')
+ box(x-width,tagY-12,width*2,2,accent)
+ for(let d of [-1,1])box(x+d*(width-3)-1,tagY-5,2,5,pink)
+ poly(dark,x-7,tagY+7,x+7,tagY+7,x,tagY+15)
+ poly(accent,x-4,tagY+7,x+4,tagY+7,x,tagY+11)
+ label(activePilot.name,x,tagY+2,size,white)
+}
+function drawLain(x,floor,s,t,act='run',age=1,air=false,mode=0,pose=null){
  const v=clamp((age-.04)/.26),pulse=1-smooth(v),running=act==='run'||pulse<.06
  const high=air?pulse:0,roll=act==='dodge'?pulse:0,leap=act==='jump'?pulse:0,ouch=act==='miss'?pulse:0
  let step=Math.floor(t*22)%12,a=step*Math.PI/6,kick=act==='kick'?pulse:0
@@ -1476,7 +1513,7 @@ function runner(x,floor,s,t,act='run',age=1,air=false,mode=0,pose=null){
  g.translate(0,b)
  const elbow=9+(still?0:stride*7)
  bone(0,-30,elbow,-23,4,dark);glove(elbow+3,-23,.66,tint)
- ribbon(t,b,mode,still)
+ ribbon(t,b,mode,still,pose?.lobby)
  coat(tint)
  const hx=still?0:4-ouch*7,hy=-46+roll*3
  place(hx,hy)
@@ -1538,8 +1575,8 @@ function monster(kind,x,y,s,t,hit=false){
  g.restore()
 }
 
-let campaign=true,sampleTrip=false,cinema=false,duelOnly=false,trip=null
-const switchTrip=$('#campaign'),previewTrip=$('#trial')
+let campaign=true,cinema=false,trip=null
+const switchTrip=$('#campaign')
 try{campaign=localStorage.getItem('npAdventure')!=='0'}catch{}
 function travelUI(){
  switchTrip.textContent=campaign?'◆ 冒险模式':'◇ 经典模式'
@@ -1547,8 +1584,7 @@ function travelUI(){
  const a=selected(current)[+hard]
  const scale=current.file?current.revision===3?1000:100:grid?1000:100
  const ok=a.length>=6&&(a[a.length-1][0]-a[0][0])/scale>=8
- previewTrip.disabled=$('#cinema').disabled=$('#duelNow').disabled=!ok
- previewTrip.textContent=ok?'抢猫试玩  ▶':'短曲 · 经典'
+ $('#cinema').disabled=!ok
  if(!ok&&campaign)switchTrip.textContent='此曲用经典谱'
 }
 switchTrip.onclick=()=>{
@@ -1559,14 +1595,6 @@ switchTrip.onclick=()=>{
 $('#cinema').onclick=()=>{
  if(state!=='menu'||!lib.hidden)return
  cinema=true;manualDual=false;begin()
-}
-$('#duelNow').onclick=()=>{
- if(state!=='menu'||!lib.hidden)return
- sampleTrip=duelOnly=true;manualDual=false;begin()
-}
-previewTrip.onclick=()=>{
- if(state!=='menu')return
- sampleTrip=true;manualDual=false;begin()
 }
 function phaseOf(t){
  if(!trip)return 0
@@ -3744,28 +3772,21 @@ stopTrack()
 initAudio()
 ac.resume();out=ac.createGain();out.gain.value=.66;out.connect(ac.destination)
 if(ac.createAnalyser){meter=ac.createAnalyser();meter.fftSize=256;meter.smoothingTimeConstant=.62;spectrum=new Uint8Array(meter.frequencyBinCount);out.connect(meter)}
-let data=practice||!current.file?trainingAudio:track
+let data=demo||!current.file?trainingAudio:track
 if(!data){
  state='loading';fullscreenState();menu.inert=true;song.disabled=mode.disabled=true;if(manualDual)dual.textContent='载入中…';else go.textContent='载入中…'
  try{
-  if(practice||!current.file)data=trainingAudio=await ac.decodeAudioData(await getSong())
+  if(demo||!current.file)data=trainingAudio=await ac.decodeAudioData(await getSong())
   else data=track=await ac.decodeAudioData(await current.file.arrayBuffer())
- }catch(err){state='menu';fullscreenState();duelOnly=cinema=sampleTrip=practice=demo=manualDual=false;trip=null;go.textContent='点击重试';return}
+ }catch(err){state='menu';fullscreenState();cinema=demo=manualDual=false;trip=null;go.textContent='点击重试';return}
  finally{menu.inert=false;song.disabled=mode.disabled=false;dual.textContent='双手模式'}
  go.textContent='开始演奏'
 }
-beat=practice||!current.file ? .48:current.maps.lead?.[0]||.48
+beat=demo||!current.file ? .48:current.maps.lead?.[0]||.48
 notes=mapForPlay()
-duration=practice?12:data.duration
-trip=!practice&&(campaign||sampleTrip||cinema)?routeFor(notes,duration,data,!current.file,sampleTrip&&!duelOnly,beat):null
+duration=demo?12:data.duration
+trip=!demo&&(campaign||cinema)?routeFor(notes,duration,data,!current.file,beat):null
 if(cinema&&!trip)cinema=false
-if(trip&&duelOnly){
- trip.trackStart=Math.max(0,trip.rage-3.5)
- trip.playable=trip.playable.filter(n=>n.t>=trip.trackStart+1.35)
- trip.shells=trip.playable.filter(n=>n.boss)
- trip.armour=trip.shells.length
- trip.nextCue=trip.sequence.length
-}
 if(trip){
  if(cinema){
   trip.trackStart=Math.max(0,trip.warn-1.95)
@@ -3777,7 +3798,7 @@ if(trip){
 source=ac.createBufferSource();source.buffer=data;source.connect(out)
 const audioStart=ac.currentTime+beat*4+Math.max(.38,beat+.08);start=audioStart+delay/1000-(trip?.trackStart||0);errors=[]
 startRound()
-if(practice)source.start(audioStart,1.4,12)
+if(demo)source.start(audioStart,1.4,12)
 else source.start(audioStart,trip?.trackStart||0)
 countIn(audioStart);combo=max=score=0;counts=[0,0,0];feedback=null;fx=[];flash=[];state='play';menu.hidden=panel.hidden=true;pause.hidden=false;resize()}
 function key(){return scoreKey(current)}
@@ -3793,26 +3814,26 @@ function dialog(end){
 panel.classList.toggle('full',end&&counts[2]===0);state=end?'end':'paused';pause.hidden=true;panel.hidden=false;layoutControls()
 if(end){
  stopTrack();let old=out;setTimeout(()=>old.disconnect(),1200)
- if(!practice&&!sampleTrip&&!cinema)try{localStorage.setItem(key(),Math.max(best(),score+(trip?.reward||0)))}catch{}
+ if(!demo&&!cinema)try{localStorage.setItem(key(),Math.max(best(),score+(trip?.reward||0)))}catch{}
 }else{pausedAt=ac.currentTime-start;ac.suspend()}
 let fc=counts[2]===0,rank=score>=950000?'S':score>=850000?'A':score>=700000?'B':'C'
 $('h1').textContent=end?(fc?'FULL COMBO!':'评级 '+rank):'暂停演奏'
-$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':((grip||manualDual)?'左手 D、F　右手 J、K':'点按轨道或按 D F J K')+'<br>长条按到尾端，零失误即可全连<br>8 能量进入一阶段 · 再连 16 次进二阶段<br>再连 24 次，奖励 8 秒全屏踩拍'
+$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':((grip||manualDual)?'左手 D、F　右手 J、K':'点按轨道或按 D F J K')+'<br>长条按到尾端，零失误即可全连<br>8 能量进入一阶段 · 再连 16 次进二阶段<br>再连 24 次，奖励 8 秒全屏踩拍'
 panel.classList.toggle('adventure',!!trip)
 if(trip){
  const q=trip
  if(end){
   $('h1').textContent=fc?'FULL COMBO!':'营救成功 · '+rank
-  $('p').innerHTML=(sampleTrip?'冒险试玩 · 不计纪录':(score+q.reward)+' 分 · 最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GREAT '+q.great+'<br>GOOD '+(counts[1]-q.great)+'　MISS '+counts[2]+'<br>连打 '+q.slaps+'　重击 '+q.heavy+'　奖励 +'+q.reward+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%'
+  $('p').innerHTML=(score+q.reward)+' 分 · 最高连击 '+max+'<br>PERFECT '+counts[0]+'　GREAT '+q.great+'<br>GOOD '+(counts[1]-q.great)+'　MISS '+counts[2]+'<br>连打 '+q.slaps+'　重击 '+q.heavy+'　奖励 +'+q.reward+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%'
  }else{
   $('p').innerHTML=(q.chapter<2?'前半段 · 四轨演奏<br>':'')+'追逐时左手打地面，右手打空中<br>D / F 地面　J / K 空中<br>长条按到底 · 双敌两边同时按<br>最后全屏连打，踩拍触发重击'
  }
 }
 if(!demo&&errors.length>=6){let e=median(errors);$('p').innerHTML+='<br>命中偏差中位数　'+(e<0?'早 ':'晚 ')+Math.abs(e)+' ms'}
-resume.textContent=end?(demo?'亲自练习':'再来一局'):'继续演奏'}
+resume.textContent=end?(demo?'重看演示':'再来一局'):'继续演奏'}
 pause.onclick=()=>dialog(false)
-resume.onclick=()=>{if(state==='end'){demo=false;begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
-$('#again').onclick=()=>{stopTrack();out.disconnect();duelOnly=cinema=sampleTrip=practice=demo=manualDual=false;trip=null;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
+resume.onclick=()=>{if(state==='end'){begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
+$('#again').onclick=()=>{stopTrack();out.disconnect();cinema=demo=manualDual=false;trip=null;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
 $('#go').onclick=()=>{manualDual=false;begin()}
 dual.onclick=()=>{if(state==='menu'&&lib.hidden){manualDual=true;begin()}}
 onkeydown=e=>{if(!tune.hidden){
@@ -3821,7 +3842,7 @@ onkeydown=e=>{if(!tune.hidden){
  return
 }
 if(!lib.hidden){if(e.key==='Escape')$('#close').click();return}
-if([dual,previewTrip,switchTrip,$('#cinema'),$('#duelNow')].includes(e.target)&&state==='menu'&&e.code==='Space')return
+if([dual,switchTrip,$('#cinema'),$('#watch'),cyclePilot].includes(e.target)&&state==='menu'&&e.code==='Space')return
 if(e.target===expand&&e.code==="Space"&&!expand.hidden)return
 if(state==='menu'&&library.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){pick(index+(e.key==="ArrowLeft"?-1:1));return}if(e.repeat||state==="loading")return;let l='dfjk'.indexOf(e.key.toLowerCase());if(l>=0)hit(l)
 if(e.code==='Space'||e.code==='Escape'){e.preventDefault();if(state==='play')dialog(false);else if(state==='paused'||state==='end')resume.click();else if(e.code==='Space')begin()}}
@@ -3854,13 +3875,6 @@ let playing=state==='play'
 shakeFrame(t)
 if(playing&&cinema&&trip&&t>=trip.showEnd){
  $('#again').click()
- requestAnimationFrame(draw);return
-}
-if(playing&&trip&&duelOnly&&t<trip.trackStart){
- comicField(t,W/2,H/2,1,0)
- wyrmHead(W/2,H*.42,Math.min(W/160,H/170),t,.53)
- pop('击回龙息，再全屏连打',W/2,H*.74,17,gold)
- pop(Math.min(4,Math.ceil((trip.trackStart-t)/beat)),W/2,H*.87,24,white)
  requestAnimationFrame(draw);return
 }
 if(playing&&trip&&t>=trip.take){
@@ -3918,7 +3932,7 @@ if(grip||manualDual){
  label('DFJK'[i],a+d/2,y+26,15,down?ink:col)}
 }else if(mobile)phonePad(a,d,y,i,t,lit);else{box(a+3,y+8,d-6,26,lit?white:col);box(a+3,y+31,d-6,3,'#0005');label('DFJK'[i],a+d/2,y+26,16,ink)}
 }
-if(practice||(t<0&&(!current.file||current.maps.lead)))for(let i=Math.ceil((t-phase)/beat);i<(t-phase)/beat+5;i++)box(x, y-(phase+i*beat-t)*speed,w,1,'#ffffff22')
+if(demo||(t<0&&(!current.file||current.maps.lead)))for(let i=Math.ceil((t-phase)/beat);i<(t-phase)/beat+5;i++)box(x, y-(phase+i*beat-t)*speed,w,1,'#ffffff22')
 box(x,y-5,w,11,'#fff5dd32');box(x,y-1,w,3,white)
 for(let i=0;i<4;i++)star(x+d*(i+.5),y,4,white)
 for(let n of notes){
@@ -3975,7 +3989,7 @@ if(phaseOf(t)===1){
   else pop(text,W/2,22,14,gold)
  }
 }
-if((sampleTrip||cinema)&&trip&&t<trip.trackStart)pop(Math.max(1,Math.min(4,Math.ceil((trip.trackStart-t)/beat))),W/2,(top+y)/2,30,white)
+if(cinema&&trip&&t<trip.trackStart)pop(Math.max(1,Math.min(4,Math.ceil((trip.trackStart-t)/beat))),W/2,(top+y)/2,30,white)
 else if(t<0)pop(Math.max(1,Math.min(4,Math.ceil((phase-t)/beat))),W/2,mobile?(top+y)/2:H*.43,30,white)
 if(!trip&&t>=duration+Math.max(0,-delay/1000)&&notes.every(n=>n.done))dialog(true)
 }
