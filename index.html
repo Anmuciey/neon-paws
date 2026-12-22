@@ -130,16 +130,38 @@ main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
  main.grip #menu small{font-size:clamp(9px,2.85dvh,13px)}
  main.grip #lib{font-size:clamp(12px,3.6dvh,16px);padding:2%;gap:2vh}
 }
+#menu #launch{gap:3%;align-items:stretch;margin-bottom:.45em}
+#menu #launch button{flex:1;width:auto;min-width:0;margin:0;padding:.52em .08em;font-size:1.9cqw;white-space:nowrap}
+#menu #dual{background:#72ffea;color:#211337;box-shadow:inset 0 .18em #b6fff4,0 .28em #3496ae}
+#menu #dual:active{background:white}
+#menu[inert] #launch button{opacity:.8}
+#grip .handName{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);padding:3px 9px;font-size:clamp(10px,3dvh,15px);color:#fff2c7;background:#1a103be0;white-space:nowrap;display:none}
+#grip.hints .handName{display:block}
+@media(max-aspect-ratio:1/1){
+ #menu #launch button{font-size:clamp(16px,4.8cqw,24px)}
+ #grip>div{width:43.8%;height:clamp(45px,16.5cqw,88px);bottom:3.8cqw;gap:2cqw}
+ #grip>div:first-child{left:2.5%}
+ #grip>div:last-child{right:2.5%}
+ #grip button{font-size:clamp(23px,6.7cqw,35px)}
+ #grip .handName{font-size:12px}
+}
+@media(max-height:420px) and (orientation:landscape){
+ main #menu #launch button{font-size:clamp(12px,4.3dvh,18px);padding:.34em .1em}
+}
+@media(max-aspect-ratio:1/1) and (min-aspect-ratio:7/10){
+ #menu #launch button{font-size:clamp(14px,3vh,25px);padding:.3em}
+ #grip>div{height:11.5cqw;bottom:2.5cqw}
+}
 </style><main><canvas></canvas>
 <section id=menu>
 <div class=bar><button id=prev>上首</button><button id=song><span id=title></span><em id=info></em></button><button id=next>下首</button></div>
 <div class=bar><button id=browse>曲库 / ＋导入</button><button id=stage></button></div>
-<button id=mode></button><button id=go>开始演奏</button><div class=bar><button id=training>12 秒练习</button><button id=watch>全连演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
+<button id=mode></button><div id=launch class=bar><button id=go>开始演奏</button><button id=dual aria-label="双手模式，直接开始演奏">双手模式</button></div><div class=bar><button id=training>12 秒练习</button><button id=watch>全连演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
 <section id=lib hidden><header><strong>我的曲库</strong><button id=restore>载入已保存</button><button id=add>＋ 导入歌曲</button><button id=close>返回大厅</button></header>
 <input hidden id=files type=file multiple accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4">
 <div id=list></div><label><input type=checkbox id=save>在此浏览器保存新导入的歌曲（仅本机）</label>
 <div id=status>可多选 MP3、WAV、M4A 等音频　·　点击曲目进入大厅</div></section>
-<div id=grip hidden><div><button aria-label="左手 D">D</button><button aria-label="左手 F">F</button></div><div><button aria-label="右手 J">J</button><button aria-label="右手 K">K</button></div></div>
+<div id=grip hidden><div><span class=handName>左手</span><button aria-label="左手 D">D</button><button aria-label="左手 F">F</button></div><div><span class=handName>右手</span><button aria-label="右手 J">J</button><button aria-label="右手 K">K</button></div></div>
 <button id=expand hidden>全屏</button>
 <button id=pause hidden>Ⅱ</button>
 <section id=panel hidden><button id=shake hidden></button><h1></h1><p></p><button id=resume></button><button id=again>返回主界面</button></section></main>
@@ -150,7 +172,8 @@ let W,H,mobile,state='menu',hard=false,ac,out,start,beat=.48,step,notes,combo,ma
 const ink='#20163e',mint='#72ffea',pink='#ff80b4',gold='#ffda83',white='#fff6de',colors=[mint,pink,gold,'#b49aff']
 const screenRoot=$('main'),padBar=$('#grip'),padKeys=[...padBar.querySelectorAll('button')],expand=$('#expand')
 const touchDisplay=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0
-let grip=false,wide=false
+let grip=false,wide=false,manualDual=false
+const dual=$('#dual')
 function fullscreenState(){
  const active=document.fullscreenElement||document.webkitFullscreenElement
  const ok=document.fullscreenEnabled??document.webkitFullscreenEnabled
@@ -169,11 +192,11 @@ expand.onclick=async()=>{
 }
 function layoutControls(){
  const sideways=window.innerWidth>window.innerHeight
- grip=touchDisplay&&sideways
+ grip=(touchDisplay||manualDual)&&sideways
  wide=grip&&state!=='menu'&&state!=='loading'&&innerWidth/innerHeight>=1.74
  screenRoot.classList.toggle('grip',grip)
  screenRoot.classList.toggle('wide',wide)
- padBar.hidden=!grip||state!=='play'
+ padBar.hidden=!(grip||manualDual)||state!=='play'
  fullscreenState()
 }
 function resize(){
@@ -862,12 +885,12 @@ ac.resume();out=ac.createGain();out.gain.value=.66;out.connect(ac.destination)
 if(ac.createAnalyser){meter=ac.createAnalyser();meter.fftSize=256;meter.smoothingTimeConstant=.62;spectrum=new Uint8Array(meter.frequencyBinCount);out.connect(meter)}
 let data=practice||!current.file?trainingAudio:track
 if(!data){
- state='loading';fullscreenState();menu.inert=true;song.disabled=mode.disabled=true;go.textContent='正在载入音乐…'
+ state='loading';fullscreenState();menu.inert=true;song.disabled=mode.disabled=true;if(manualDual)dual.textContent='载入中…';else go.textContent='载入中…'
  try{
   if(practice||!current.file)data=trainingAudio=await ac.decodeAudioData(await getSong())
   else data=track=await ac.decodeAudioData(await current.file.arrayBuffer())
- }catch(err){state='menu';fullscreenState();practice=demo=false;go.textContent='解码失败，点击重试';return}
- finally{menu.inert=false;song.disabled=mode.disabled=false}
+ }catch(err){state='menu';fullscreenState();practice=demo=manualDual=false;go.textContent='点击重试';return}
+ finally{menu.inert=false;song.disabled=mode.disabled=false;dual.textContent='双手模式'}
  go.textContent='开始演奏'
 }
 notes=mapForPlay()
@@ -894,13 +917,15 @@ if(end){
 }else{pausedAt=ac.currentTime-start;ac.suspend()}
 let fc=counts[2]===0,rank=score>=950000?'S':score>=850000?'A':score>=700000?'B':'C'
 $('h1').textContent=end?(fc?'FULL COMBO!':'评级 '+rank):'暂停演奏'
-$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':(grip?'左手 D、F　右手 J、K':'点按轨道或按 D F J K')+'<br>长条按到尾端，零失误即可全连<br>单击 +1 能量　长按 +2　集满 8 点爆发'
+$('p').innerHTML=end?(demo?'自动演示 · 不计成绩':practice?'练习完成 · 不计成绩':score+' 分　最高连击 '+max)+'<br>PERFECT '+counts[0]+'　GOOD '+counts[1]+'　MISS '+counts[2]+'<br>长按 '+playedHolds+' / '+notes.filter(n=>n.end>n.t).length+'　准确率 '+(score/10000).toFixed(2)+'%':((grip||manualDual)?'左手 D、F　右手 J、K':'点按轨道或按 D F J K')+'<br>长条按到尾端，零失误即可全连<br>单击 +1 能量　长按 +2　集满 8 点爆发'
 resume.textContent=end?(demo?'亲自练习':'再来一局'):'继续演奏'}
 pause.onclick=()=>dialog(false)
 resume.onclick=()=>{if(state==='end'){demo=false;begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
-$('#again').onclick=()=>{stopTrack();out.disconnect();practice=demo=false;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
-$('#go').onclick=begin
+$('#again').onclick=()=>{stopTrack();out.disconnect();practice=demo=manualDual=false;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
+$('#go').onclick=()=>{manualDual=false;begin()}
+dual.onclick=()=>{if(state==='menu'&&lib.hidden){manualDual=true;begin()}}
 onkeydown=e=>{if(!lib.hidden){if(e.key==='Escape')$('#close').click();return}
+if(e.target===dual&&state==='menu'&&e.code==='Space')return
 if(e.target===expand&&e.code==="Space"&&!expand.hidden)return
 if(state==='menu'&&library.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){pick(index+(e.key==="ArrowLeft"?-1:1));return}if(e.repeat||state==="loading")return;let l='dfjk'.indexOf(e.key.toLowerCase());if(l>=0)hit(l)
 if(e.code==='Space'||e.code==='Escape'){e.preventDefault();if(state==='play')dialog(false);else if(state==='paused'||state==='end')resume.click();else if(e.code==='Space')begin()}}
@@ -947,8 +972,9 @@ if(state==='end'&&counts[2]===0&&!reduced){
   star((i*73+Math.sin(i+u*3)*9)%W,v,i%4===0?3:1,colors[i%4])}
 }
 if(state==='play'){
+if(!padBar.hidden)padBar.classList.toggle('hints',t<.5)
 const top=cut+(mobile?38:32)
-let w=width(),d=w/4,x=(W-w)/2,y=H-(mobile?94:42),speed=(y-top)/1.56
+let w=width(),d=w/4,x=(W-w)/2,y=H-(mobile?(manualDual?Math.max(104,W*.232):94):42),speed=(y-top)/1.56
 if(mobile){g.save();g.beginPath();g.rect(0,top,W,H-top);g.clip()}
 box(x-3,0,w+6,H,ink);box(x,0,w,H,'#493462')
 let power=t<fireUntil?gold:mint
@@ -970,12 +996,12 @@ if(t<fireUntil){
 }
 if(lit)for(let k=0;k<8;k++)box(a+1,y-12*k-12,d-2,12,col+['88','77','66','55','44','33','22','11'][k])
 if(!mobile)for(let k=0;k<7;k++)box(a+d/2-1,32+(k*39+t*60)%(y-32),2,2,col+'32')
-if(grip){
+if(grip||manualDual){
  const down=held.has(i)||!!lit
  padKeys[i].classList.toggle('down',down)
- box(a+3,y+8,d-6,23,down?white:col+'36')
+ if(!mobile){box(a+3,y+8,d-6,23,down?white:col+'36')
  box(a+3,y+8,d-6,2,col)
- label('DFJK'[i],a+d/2,y+26,15,down?ink:col)
+ label('DFJK'[i],a+d/2,y+26,15,down?ink:col)}
 }else if(mobile)phonePad(a,d,y,i,t,lit);else{box(a+3,y+8,d-6,26,lit?white:col);box(a+3,y+31,d-6,3,'#0005');label('DFJK'[i],a+d/2,y+26,16,ink)}
 }
 if(practice||t<0)for(let i=Math.ceil(t/beat);i<t/beat+5;i++)box(x, y-(i*beat-t)*speed,w,1,'#ffffff22')
