@@ -170,8 +170,10 @@ main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
 @media(orientation:landscape) and (max-height:500px){main.grip #menu{gap:.77dvh}#menu #journey button{min-height:6.4dvh;padding:.3em 0;font-size:clamp(10px,3.2dvh,15px)}}
 #menu #journey{gap:3%}
 #menu #journey button{min-width:0;white-space:nowrap}
-#menu #journey #cinema{color:#8affe9;background:#283561;box-shadow:inset 0 0 0 .12em #3da9ae,0 .15em #160e2d}
-#menu #cinema:disabled{opacity:.55}
+#menu #journey #pilot{color:var(--accent);background:#223053;box-shadow:inset 0 0 0 .12em var(--accent),0 .15em #160e2d;display:flex;align-items:center;justify-content:space-evenly;gap:.25em}
+#menu #pilot::before,#menu #pilot::after{content:'‹';font:bold 1.1em/1 monospace}
+#menu #pilot::after{content:'›'}
+#menu #pilot:focus-visible{outline:2px solid #fff6de;outline-offset:2px}
 #menu #song{flex:1;min-width:0}
 #menu #prev,#menu #next{flex:0 0 auto;white-space:nowrap}
 #menu #info{letter-spacing:0}
@@ -187,7 +189,7 @@ main.grip #menu small{font-size:clamp(10px,1.55cqw,16px)}
 <section id=menu>
 <div class=bar><button id=prev>上首</button><button id=song><span id=title></span><em id=info></em></button><button id=next>下首</button></div>
 <div class=bar><button id=browse>曲库 / ＋导入</button><button id=stage></button></div>
-<div class=bar id=journey><button id=campaign title="切换冒险或经典模式">◆ 冒险模式</button><button id=cinema title="自动演奏恶龙入侵至追逐开场，不计纪录">转场演示</button></div>
+<div class=bar id=journey><button id=campaign title="切换冒险或经典模式">◆ 冒险模式</button><button id=pilot title="切换主角" aria-live=polite>主角　Lain</button></div>
 <button id=mode></button><div id=launch class=bar><button id=go>开始演奏</button><button id=dual aria-label="双手模式，直接开始演奏">双手模式</button></div><div class=bar><button id=watch>三段演示</button><button id=effects></button></div><small><span id=thumbHint>左手 D F　·　右手 J K　·　长条按到底</span><span id=desktop> D F J K　·　长条按到底　·　空格暂停</span><span id=touch>音符到白线时点按对应轨道，长条按到底</span></small></section>
 <section id=lib hidden><header><strong>我的曲库</strong><button id=restore>载入已保存</button><button id=add>＋ 导入歌曲</button><button id=close>返回大厅</button></header>
 <input hidden id=files type=file multiple accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.mp4">
@@ -998,7 +1000,7 @@ function freeTap(t,lane=-1){
  return true
 }
 window.addEventListener('pointerdown',e=>{
- if(state!=='play'||cinema||demo||pause.contains(e.target))return
+ if(state!=='play'||demo||pause.contains(e.target))return
  let t=ac.currentTime-start
  if(routePointer(e,t))return
  if(!bonusActive(t)&&t>bonusEnd+.16)return
@@ -1151,7 +1153,7 @@ function routeFor(raw,duration,buffer,custom,period=.48,origin=0){
  }
  roars.sort((a,b)=>a.at-b.at)
  const sequence=[warn,show,...[2,5,7,9,12,14].map(i=>take+(road-take)*i/16),road]
- return {warn,shells:playable.filter(n=>n.boss),scorch,blast,salvos,roars,nextRoar:0,beast:null,hits:[],sequence,nextCue:0,recoil:-100,show,take,firstRun,road,fight,rage,finish,curtain,trackStart:0,playable,cues,armour,damage:0,
+ return {warn,shells:playable.filter(n=>n.boss),scorch,blast,salvos,roars,nextRoar:0,beast:null,hits:[],sequence,nextCue:0,recoil:-100,show,take,firstRun,road,fight,rage,finish,curtain,playable,cues,armour,damage:0,
   charge,finals,smacks:[],unlock:-100,location:-1,bang:-1,reward:0,shield:0,crack:-100,slaps:0,heavy:0,slug:-100,events:[],streak:[],great:0,chapter:0,lastStrike:-100,grade:0,swipe:1,beatIndex:-1}
 }
 
@@ -1450,29 +1452,26 @@ function coat(c){
 }
 // A pilot owns the drawing of every pose. The chart, controls and scoring are shared.
 const pilotRoster=[
- {id:'lain',name:'Lain',color:mint,draw:drawLain}
+ {id:'lain',name:'Lain',color:mint,draw:drawLain},
+ {id:'lamia',name:'拉弥亚',color:'#98e4ff',draw:drawLamia,reach:6,hand:reefHand,swipe:reefSwipe,jet:reefJet,lobbyScale:.749}
 ]
 let activePilot=pilotRoster[0]
-const cyclePilot=pilotRoster.length>1?document.createElement('button'):null
+const cyclePilot=$('#pilot')
 function selectPilot(pilot){
  activePilot=pilot
  menu.setAttribute('aria-label','演奏大厅 · 主角 '+pilot.name)
- if(cyclePilot){
-  cyclePilot.textContent=pilot.name+' ›'
-  cyclePilot.setAttribute('aria-label','切换主角，当前为 '+pilot.name)
- }
+ cyclePilot.style.setProperty('--accent',pilot.color)
+ cyclePilot.textContent='主角　'+pilot.name
+ const next=pilotRoster[(pilotRoster.indexOf(pilot)+1)%pilotRoster.length]
+ cyclePilot.setAttribute('aria-label','当前主角 '+pilot.name+'，切换至 '+next.name)
+ cyclePilot.title='切换至 '+next.name
 }
-if(cyclePilot){
- cyclePilot.id='pilot'
- cyclePilot.title='切换主角'
- cyclePilot.onclick=()=>{
-  if(state!=='menu')return
-  selectPilot(pilotRoster[(pilotRoster.indexOf(activePilot)+1)%pilotRoster.length])
-  try{localStorage.setItem('npPilot',activePilot.id)}catch{}
- }
- $('#journey').insertBefore(cyclePilot,$('#cinema'))
- try{activePilot=pilotRoster.find(p=>p.id===localStorage.getItem('npPilot'))||activePilot}catch{}
+cyclePilot.onclick=()=>{
+ if(state!=='menu'||busy||!lib.hidden||!tune.hidden)return
+ selectPilot(pilotRoster[(pilotRoster.indexOf(activePilot)+1)%pilotRoster.length])
+ try{localStorage.setItem('npPilot',activePilot.id)}catch{}
 }
+try{activePilot=pilotRoster.find(p=>p.id===localStorage.getItem('npPilot'))||activePilot}catch{}
 selectPilot(activePilot)
 function runner(...pose){activePilot.draw(...pose)}
 function lobbyPilot(t,floor,pulse){
@@ -1486,9 +1485,9 @@ function lobbyPilot(t,floor,pulse){
  box(x-w,y+3,w*2,2,accent)
  box(x-w+4,y+5,w*2-8,1,'#8e70b7')
  for(let d of [-1,1])for(let i=0;i<3;i++)box(x+d*(w-6-i*5)-1,y+8,3,2,i<1+pulse*2?accent:'#40305f')
- runner(x,y+1+move*.65,scale,t,'ready',1,false,0,{handX:-9+move*2,handY:-26+move*2,drop:0,look:.15+pulse*.16,band:true,lobby:true})
+ runner(x,y+1+move*.65,scale*(activePilot.lobbyScale||1),t,'ready',1,false,0,{handX:-9+move*2,handY:-26+move*2,drop:0,look:.15+pulse*.16,band:true,lobby:true})
  const tagY=Math.round(y-70*scale-18+move*1.4),size=compact?12:mobile?15:13
- const width=Math.max(27,Math.ceil(activePilot.name.length*size*.35+10))
+ const width=Math.max(27,Math.ceil(Array.from(activePilot.name).reduce((w,c)=>w+(c.charCodeAt(0)>127?.53:.35),0)*size+10))
  box(x-width-2,tagY-13,2*width+4,21,dark)
  box(x-width,tagY-11,width*2,17,'#292049')
  box(x-width,tagY-12,width*2,2,accent)
@@ -1497,6 +1496,373 @@ function lobbyPilot(t,floor,pulse){
  poly(accent,x-4,tagY+7,x+4,tagY+7,x,tagY+11)
  label(activePilot.name,x,tagY+2,size,white)
 }
+// Lamia. The two silhouettes share the same crown, eyes, pearl armor and bifurcated fluke.
+// Compose at native sprite resolution, then scale the completed frame once.
+const reefCanvas=document.createElement('canvas')
+reefCanvas.width=492;reefCanvas.height=396
+const reefSprite=document.createElement('canvas')
+reefSprite.width=164;reefSprite.height=132
+const reefPixels=reefSprite.getContext('2d')
+reefPixels.imageSmoothingEnabled=false
+const reefInk=reefCanvas.getContext('2d')
+const sea={line:'#100e27',metal:'#20203e',edge:'#3c4368',shadow:'#374873',mid:'#536e95',blue:'#7999b7',pale:'#afcde1',foam:'#edf7ff',aqua:'#82f5ff',iris:'#fd729f',shell:'#f5e9f5',lilac:'#a9a3c9'}
+function reefFrame(x,y,s,paint){
+ const scene=g
+ g=reefInk
+ g.clearRect(0,0,492,396)
+ g.save()
+ g.scale(3,3);g.translate(92,112)
+ try{paint()}finally{g.restore();g=scene}
+ g.save()
+ g.imageSmoothingEnabled=false
+ // Point-sample even the rotated locks and fins on the same pixel grid.
+ reefPixels.clearRect(0,0,164,132)
+ reefPixels.drawImage(reefCanvas,0,0,164,132)
+ g.drawImage(reefSprite,Math.round(x-92*s),Math.round(y-112*s),Math.round(s*164),Math.round(s*132))
+ g.restore()
+}
+function reefGem(x,y,r,c=sea.aqua){
+ poly(sea.line,x,y-r-2,x+r+1,y,x,y+r+2,x-r-1,y)
+ poly(c,x,y-r,x+r-1,y,x,y+r,x-r+1,y)
+ box(x-1,y-1,2,2,sea.foam)
+}
+function reefCrown(x,y,k=1,d=1){
+ const m=sea
+ place(x,y,k,d)
+ poly(m.line,-5,3,-2,-5,2,-10,7,-22,6,-9,12,-15,8,-3,13,-6,8,3,3,6)
+ poly(m.edge,-3,2,3,-9,6,-17,4,-6,9,-11,5,1,10,-2,6,3)
+ poly(m.metal,-2,3,3,-7,6,-12,3,-2,8,-8,6,0,9,0,4,4)
+ poly('#7583a8',-3,1,0,-5,6,-17,2,-6,1,-2)
+ poly(m.line,0,4,4,-7,3,1,8,-3,5,5)
+ box(2,-7,1,3,m.pale);box(6,-6,1,2,m.blue)
+ reefGem(1,0,2,'#ab96fc')
+ g.restore()
+}
+function reefEye(x,y,d,close,glad,focus){
+ const m=sea
+ place(x,y,1,d)
+ if(close){
+  box(-3,1,6,1,m.line);box(-2,glad?0:2,4,1,m.line);box(3,0,1,1,m.line)
+ }else{
+  box(-3,-2,7,5,m.foam);box(-2,-2,5,6,'#532c5e')
+  box(-2,0,5,3,'#c43d7f');box(-1,1,3,2,m.iris);box(0,2,2,1,'#ffcaba')
+  box(-1,-1,2,3,m.line);box(-3,-3,7,2,m.line);box(3,-4,2,2,m.line)
+  box(-3,-2,1,2,m.line);box(3,-2,1,3,m.line);box(-2,-2,2,2,m.foam);box(2,1,1,1,m.foam)
+  if(focus)poly(m.line,-4,0,-4,-3,4,-4)
+ }
+ box(2,4,3,1,'#f5aabb')
+ g.restore()
+}
+function reefEar(x,y,d,band,front){
+ const m=sea
+ place(x,y,1,d)
+ poly(m.line,-2,-4,5,-5,11,-9,7,-3,12,-4,6,2,10,2,1,5)
+ poly(m.blue,0,0,8,-6,5,-1,9,-2,4,2,7,2,1,4)
+ line(2,1,7,-2,m.aqua)
+ if(band){
+  disc(1,0,front?5:7,m.line);disc(1,0,front?4:6,'#634776')
+  disc(1,0,front?3:5,m.metal)
+  if(!front){box(-3,-4,6,1,pink);box(5,-2,1,5,pink);box(0,5,3,1,m.aqua)}
+  reefGem(1,0,front?2:4,m.aqua)
+ }else reefGem(0,0,3,m.pale)
+ box(1,5,1,4,m.lilac);box(0,8,3,2,m.aqua);box(1,10,1,1,white)
+ g.restore()
+}
+function reefFace(t,front,wear,hurt,smile,attack){
+ const m=sea,blink=mod(t+.41,3.36)<.105||hurt||smile
+ if(!front)reefCrown(8,-8,.84,1)
+ poly(m.line,-17,5,-16,-6,-12,-12,-5,-16,5,-16,13,-12,17,-6,17,4,13,10,4,15,-5,15,-14,10)
+ poly(m.mid,-16,5,-15,-5,-10,-11,-4,-14,5,-14,13,-10,16,-5,14,8,5,13,-11,12)
+ const shift=front?0:4
+ place(shift,0)
+ poly('#c08aa9',-12,-5,9,-8,12,-3,12,5,8,10,2,13,-3,13,-11,8)
+ poly('#f8d6dd',-11,-5,8,-8,11,-2,11,5,7,10,2,12,-2,12,-10,7)
+ poly('#fff1e9',-9,0,9,-4,10,5,5,10,0,11,-7,7)
+ if(front)reefEye(-6,2,-1,blink,smile,attack)
+ reefEye(front?6:5,2,1,blink,smile,attack)
+ const mx=front?0:6
+ if(smile){box(mx-2,8,4,1,m.line);box(mx-1,9,2,1,m.iris)}
+ else if(attack){box(mx-2,7,4,3,'#8f3a62');box(mx-1,7,3,1,white)}
+ else box(mx-1,9,3,1,'#a2607a')
+ g.restore()
+ // Glacial streaks on the bangs frame the eyes.
+ if(front){
+  for(let d of [-1,1]){
+   place(0,0,1,d)
+   poly(m.shadow,0,-15,8,-13,15,-8,17,1,14,13,17,21,11,17,10,6,11,1,6,-3,2,1,-1,3)
+   poly(m.blue,0,-14,8,-12,14,-7,16,1,13,11,15,18,12,16,11,10,12,1,6,-5,1,0)
+   poly(m.mid,0,-14,7,-12,12,-9,15,-4,7,-7,4,-4,0,-1)
+   poly(m.pale,5,-8,9,-7,13,-2,14,3,10,-2)
+   box(7,-6,3,1,m.foam);box(11,-5,2,1,m.aqua)
+   g.restore()
+  }
+  poly(m.mid,-5,-9,4,-8,1,2,0,5,-2,2)
+  poly(m.blue,-4,-9,1,-10,3,-6,0,3)
+  poly(m.pale,-3,-7,0,-9,2,-6,0,-3)
+  for(let d of [-1,1]){reefCrown(13*d,-8,1,d);reefEar(15*d,3,d,wear,true)}
+ }else{
+  poly(m.shadow,-16,3,-14,-8,-3,-15,9,-13,15,-8,18,0,12,-3,6,4,6,-1,0,10,-1,5,-6,12,-11,2)
+  poly(m.blue,-15,1,-12,-9,-3,-14,8,-12,14,-8,17,-1,12,-5,7,2,7,-4,0,7,0,2,-6,10,-8,0)
+  poly(m.mid,-14,-4,-9,-11,-1,-15,7,-13,14,-8,10,-8,9,-6,2,-2,3,-7,-3,-3,-6,-6)
+  poly(m.pale,-4,-10,1,-12,8,-10,11,-7,8,-8,3,-6,1,-3,1,-7,-3,-5)
+  poly(m.aqua,0,-10,3,-9,7,-4,2,6,3,-1)
+  box(-1,-10,3,2,m.foam);box(11,-7,3,1,m.foam)
+  reefCrown(-11,-7,1.07,-1);reefEar(-11,2,-1,wear,false)
+ }
+}
+function reefFluke(x,y,angle,k,t){
+ const m=sea,flex=Math.round(Math.sin(t*5)*1.5)
+ place(x,y,k)
+ g.rotate(angle)
+ for(let d of [-1,1]){
+  place(0,0,1,d)
+  poly(m.line,-1,-5,4,-6,6,-3,13,0,18,6+flex,24,13+flex,15,8,13,10,9,5,5,6,3,4,-1,7)
+  poly(m.edge,0,-4,3,-4,6,-2,12,1,19,9+flex,13,6,10,3,6,4,1,4)
+  poly(m.blue,0,-3,4,-1,9,1,14,7,10,5,7,3,5,5,1,3,0,5)
+  poly(m.pale,0,-2,4,0,10,5,6,3,4,5,1,3,0,5)
+  poly(m.foam,0,-1,6,3,3,2,1,4)
+  line(4,-2,12,2,m.aqua);box(13,3,2,1,m.pale)
+  g.restore()
+ }
+ reefGem(0,-3,3)
+ g.restore()
+}
+function reefPlate(front){
+ const m=sea
+ for(let d of [-1,1]){
+  place(0,0,1,d)
+  poly(m.line,-1,-42,6,-42,12,-37,9,-30,12,-24,10,-17,0,-15)
+  poly(m.shell,-1,-41,6,-41,10,-37,7,-30,10,-23,6,-20,-1,-22)
+  poly(m.lilac,10,-37,8,-31,10,-23,7,-25,6,-31)
+  poly(m.metal,-1,-38,5,-36,10,-38,8,-33,2,-30,0,-25)
+  poly(m.edge,3,-34,9,-37,6,-33,2,-31)
+  poly(m.foam,0,-36,5,-36,1,-32,0,-27)
+  poly(m.line,1,-22,8,-28,12,-26,9,-22,11,-18,7,-20,4,-16,0,-14)
+  poly(m.edge,1,-20,8,-26,9,-24,5,-19,0,-16)
+  poly(m.pale,3,-21,8,-26,5,-21,2,-19)
+  poly(m.line,0,-37,0,-44,8,-44,5,-40,9,-38,3,-39)
+  g.restore()
+ }
+ reefGem(0,-38,3,front?m.aqua:m.iris);reefGem(0,-22,3,m.pale)
+}
+function reefHand(x,y,k=1,c=sea.aqua,d=1,open=false){
+ const m=sea
+ place(x,y,k,d)
+ poly(m.line,-9,-1,-10,-8,-2,-5,4,-8,9,-3,9,3,3,7,-5,6,-10,9)
+ poly(m.edge,-8,-5,-3,-3,4,-6,7,-2,6,4,-3,4,-7,6)
+ poly(m.metal,-6,-3,3,-4,6,0,3,5,-5,3)
+ if(open){
+  for(let i=0;i<4;i++){
+   const a=-4+i*3,b=-9-(i===1||i===2?3:0)
+   bone(a,-2,a*1.42,b,2,m.line);line(a,-2,a*1.42,b,m.blue)
+   box(a*1.42-1,b-1,2,2,m.foam)
+  }
+ }else for(let j=0;j<3;j++){
+  const h=-6+4*j
+  poly(m.line,4,h-1,10,h,12,h+2,5,h+4)
+  box(5,h,4,2,m.pale);box(7,h,2,1,m.foam)
+ }
+ reefGem(-1,0,4,c)
+ g.restore()
+}
+// Front-facing idle pose. Each lock curls back towards its root on a different phase.
+function reefIdle(t){
+ const m=sea,w=Math.round(Math.sin(t*2.7)*2),h=Math.round(Math.cos(t*2.9)*1.5)
+ if(!reduced){
+  ring(0,0,28+h,'#80fbffab',1,.108);ring(0,0,20-w,'#edfdffae',1,.12)
+  for(let j=0;j<10;j++){
+   const u=mod(t*.51+j*.39,1),x=(j%2?-1:1)*(22+7*Math.sin(j*5+u*4))
+   if(j%3)star(x,-4-49*u,u>.16&&u<.8?1:0,j%2?m.aqua:m.foam)
+   else ring(x,-47*u,1+(j%2),m.aqua,1)
+  }
+ }
+ g.save();g.translate(0,h-13)
+ for(let d of [-1,1]){
+  place(0,0,1,d)
+  const v=d*w
+  poly(m.line,-1,-61,15,-59,17,-45,25+v,-31,26+v,-22,23+v,-17,15+v,-15,11,-14,5,-18,0,-12)
+  poly(m.shadow,-2,-60,14,-58,15,-46,23+v,-31,25+v,-23,21+v,-18,16,-12,11,-20,0,-15)
+  poly(m.mid,2,-57,12,-54,16,-42,21+v,-31,22+v,-24,17,-20,11,-28,5,-19)
+  poly(m.blue,13,-51,17,-42,22+v,-33,24+v,-24,20+v,-29,20+v,-21,16,-30,14,-25,10,-30)
+  poly(m.pale,14,-47,19,-36,19,-32,14,-40)
+  poly(m.mid,19,-34,26+v,-31,30+v,-24,29+v,-18,25+v,-16,22+v,-19,27+v,-20,26+v,-26,21,-27)
+  line(25+v,-30,29+v,-24,m.pale)
+  // Paired translucent pelvic fins extend past the dark scale plates.
+  poly('#afdbefad',6,-30,12,-28,16+v,-16,16+v,3,12+v,-4,9,-12,7,-10)
+  poly(m.foam,9,-27,12,-24,14+v,-12,11+v,-17,13,-6,9,-21)
+  g.restore()
+ }
+ const tip=w*2.5,mid=-w*.75
+ reefFluke(tip,2,.06*w,1,t)
+ poly(m.line,-10,-26,10,-26,9,-18,mid+7,-12,tip+3,1,tip,3,tip-3,1,mid-7,-12,-9,-18)
+ poly(m.metal,-8,-24,8,-24,mid+6,-13,tip+2,0,tip-2,0,mid-6,-13)
+ poly(m.edge,-7,-21,0,-18,5,-21,mid,-12,tip+2,0,tip-2,-1,mid-4,-13)
+ poly(m.line,-7,-17,mid,-11,6,-17,mid+4,-11,mid,-7,mid-4,-11)
+ line(0,-18,mid,-12,m.pale);line(mid,-11,tip,-4,m.blue)
+ box(mid-1,-13,2,2,m.aqua)
+ reefPlate(true)
+ for(let d of [-1,1]){
+  place(0,0,1,d)
+  const out=23+d*w
+  poly(m.line,8,-41,13,-41,17,-35,out,-29,out+3,-21,out-2,-22,12,-32,9,-33)
+  poly(m.shell,8,-40,12,-40,15,-36,12,-34,10,-36)
+  poly(m.metal,12,-34,17,-34,out-1,-28,out,-22,14,-30)
+  poly(m.blue,13,-33,16,-34,out-1,-27,17,-29)
+  line(14,-33,17,-31,m.foam)
+  poly(m.line,14,-33,20,-33,24,-30,18,-30)
+  for(let j=0;j<3;j++)line(out+j-2,-23,out+j*2-2,-19+Math.abs(j-1),m.line)
+  box(out-2,-25,3,1,m.aqua)
+  g.restore()
+ }
+ place(0,-55)
+ reefFace(t,true,false,false,false,false)
+ g.restore();g.restore()
+}
+// A tapered strip with a moving spine. A shared edge on both sides keeps the
+// highlights attached to the curve through swim strokes and tail attacks.
+function reefStrip(points,radii,colors){
+ let outer=[],inner=[],ridge=[],light=[]
+ for(let i=0;i<points.length;i++){
+  const [x,y]=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)]
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1
+  const point=r=>[x+dy*r/len,y-dx*r/len]
+  outer.push(point(radii[i]+1));inner.unshift(point(-radii[i]-1))
+  ridge.push(point(radii[i]));light.unshift(point(-radii[i]))
+ }
+ poly(colors[0],...outer.flat(),...inner.flat())
+ poly(colors[1],...ridge.flat(),...light.flat())
+ poly(colors[2],...ridge.flat(),...points.slice().reverse().flat())
+ for(let i=1;i<points.length-1;i++){
+  const a=ridge[i-1],b=ridge[i]
+  line(...a,...b,colors[3])
+ }
+}
+function reefTail(t,still,kick,lift,accent){
+ const m=sea,swim=t*(still?3.3:10)
+ let path=[]
+ for(let i=0;i<=8;i++){
+  const u=i/8
+  const x=still?-4-34*u*u:-6-(mobile?27:48)*u
+  const y=-21+Math.sin(u*2.5)*(still?13:8)+u*(Math.sin(swim-u*5)*(still?3:6)-5*lift)
+  path.push([mix(x,-6+39*u,kick),mix(y,-21+10*Math.sin(u*4),kick)+u*16*Math.sin(Math.PI*kick)])
+ }
+ const [a,b]=path[8],prev=path[7]
+ const angle=Math.atan2(prev[0]-a,b-prev[1])
+ if(!reduced&&!still){
+  for(let j=0;j<7;j++){
+   const u=mod(t*2.7+j*.187,1)
+   box(a-u*24-5,b-8*Math.sin(u*5+j),1+9*(1-u),1,j%3?accent:m.foam)
+  }
+ }
+ reefFluke(a,b,angle,still?.9:mobile?.66:.86,t)
+ reefStrip(path,[9,9,8,7,6,5,4,3,2],[m.line,m.metal,m.edge,m.pale])
+ for(let i=2;i<=6;i+=2){
+  const [x,y]=path[i]
+  poly(m.line,x+3,y-3,x-3,y,x+3,y+3,x+1,y)
+  box(x-2,y-1,2,1,i===2?m.aqua:m.blue)
+ }
+ poly(m.foam,-5,-24,-12,-18,-21,-13,-15,-12,-25,-8,-15,-9,-8,-14)
+ poly(m.pale,-5,-24,-10,-18,-18,-14,-12,-15,-20,-10,-10,-14)
+}
+function reefLocks(t,still){
+ const m=sea
+ for(let j=0;j<3;j++){
+  const points=[]
+  for(let i=0;i<=8;i++){
+   const u=i/8,wave=Math.sin(t*(still?3:10)-u*6.5+j*1.41)
+   const x=still?-9-j*3-(6+j*5)*u+wave*u*5:-7-((mobile?33:54)-j*6)*u
+   const y=still?-4+u*(45-j*6)+Math.sin(u*3)*4:-6+u*(6+j*13)+Math.sin(u*3.5)*6+wave*u*6
+   points.push([x,y])
+  }
+  reefStrip(points,[7,8,8,7,6,5,4,2,0],[m.line,m.shadow,j===2?m.blue:m.mid,j===2?m.pale:m.blue])
+ }
+}
+function reefArc(x,y,r,tint,flip=1){
+ const m=sea
+ place(x,y,1,flip)
+ poly('#68d9ff99',-r,-r*.25,-r*.48,-r*.69,0,-r*.61,r*.26,-r*.23,r*.34,r*.39,0,r*.83,-r*.46,r,-r*.2,r*.64,0,r*.24,-r*.14,-r*.27)
+ poly(tint,-r,-r*.25,-r*.39,-r*.72,0,-r*.61,r*.23,-r*.3,r*.29,r*.19,r*.08,r*.63,-r*.33,r*.93,0,r*.54,r*.17,r*.11,0,-r*.47,-r*.46,-r*.55)
+ star(r*.22,-r*.21,3,m.foam)
+ g.restore()
+}
+function drawLamia(x,floor,s,t,act='run',age=1,air=false,mode=0,pose=null){
+ const m=sea
+ const clock=reduced?t*.36:t
+ if(pose?.lobby){reefFrame(x,floor,s,()=>reefIdle(clock));return}
+ const impact=1-smooth((age-.044)/.26),still=!!pose||act==='win'
+ const high=air?impact:0,roll=act==='dodge'?impact:0,kick=act==='kick'?impact:0
+ const miss=act==='miss'?impact:0,dive=act==='jump'?impact:0
+ const hit=['punch','burst','cut','upper'].includes(act)?impact:0
+ const push=act==='dodge'?Math.sin(Math.PI*clamp((age-.05)/.23)):hit
+ const charge=act==='ready'&&!pose,boost=mode===3?gold:mode===2?'#eeaafa':m.aqua
+ const hover=still?0:Math.sin(clock*9)*2.3-3
+ const h=high*(mobile?66:49)+dive*18
+ const drift=still?0:5*hit-8*miss-6*roll
+ reefFrame(x+drift,floor-h+hover,s,()=>{
+  const tilt=still?0:.13+.09*hit-.32*miss-.63*roll-.23*kick
+  if(!still&&!reduced){
+   for(let j=0;j<9;j++){
+    const u=mod(clock*2+j*.31,1)
+    const a=-u*57-10,b=-3-u*(j%3+1)*4+3*Math.sin(7*u+j)
+    if(j%3)box(a,b,2+8*(1-u),1,j%2?boost:m.pale)
+    else ring(a,b,2,boost,1)
+   }
+  }
+  g.save();g.translate(0,-22);g.rotate(tilt);g.translate(0,22)
+  place(0,-46)
+  reefLocks(clock,still)
+  g.restore()
+  reefTail(clock,still,kick,high,boost)
+  const away=still?10:8+4*Math.sin(clock*9)
+  bone(3,-35,away+3,-24,4,m.line);bone(3,-35,away+3,-24,2,m.blue)
+  reefHand(away+4,-23,.65,boost)
+  reefPlate(false)
+  place(0,-46)
+  if(pose)g.rotate(-pose.look*.28)
+  reefFace(clock,false,!pose||pose.band,miss>.15,act==='win',hit>.51||kick>.51)
+  g.restore()
+  g.restore()
+  const gx=pose?mix(pose.handX,-11,pose.drop):charge?24:mix(-17+4*Math.sin(clock*9),29,push)
+  const gy=pose?mix(pose.handY,-23,pose.drop):charge?-23:mix(-22+3*Math.cos(clock*9),act==='upper'?-39:act==='cut'?-32:-23,push)
+  const elbowX=mix(-6,gx,.48)-4*(1-push),elbowY=mix(-31,gy,.48)+5*(1-push)
+  for(let r of [4,2]){
+   bone(-5,-33,elbowX,elbowY,r,r===4?m.line:m.shell)
+   bone(elbowX,elbowY,gx,gy,r,r===4?m.line:m.edge)
+  }
+  line(elbowX,elbowY-2,gx,gy-2,m.pale)
+  poly(m.line,elbowX-5,elbowY-5,elbowX+3,elbowY,elbowX,elbowY+4)
+  reefGem(elbowX,elbowY,2,boost)
+  if(hit>.14&&!reduced)reefArc(gx,gy,(act==='cut'||act==='burst'?30:16)*hit,boost)
+  if(kick>.48&&!reduced)reefArc(32,-25,22*kick,boost)
+  reefHand(gx,gy,act==='burst'?1+hit*.47:.81+hit*.27,boost,1,charge||pose&&!pose.band)
+  if(charge){ring(gx,gy,12+2*Math.sin(clock*11),boost);star(gx,gy,4,m.foam)}
+  if(roll>.15&&!reduced)for(let i=0;i<4;i++)box(-30+i*6,-37+i*8,19,1,boost)
+ })
+}
+// The last aerial ascent and alternating boss strikes use her fins and claws.
+function reefJet(x,y,t,jet){
+ if(!jet||reduced)return
+ for(let j=0;j<5;j++){
+  const u=mod(j*.19+t*3,1)
+  const a=x-20-u*23,b=y-18+jet*u*36
+  ring(a,b,1+j%3,sea.aqua,1);star(a-3,b+4,1,sea.foam)
+ }
+}
+function reefSwipe(x,y,d,k,reach,t,open){
+ const m=sea
+ place(x,y,k,d)
+ g.rotate((reach-.4)*.39)
+ poly(m.line,-60,-4,-10,-15,9,13,-57,31)
+ poly(m.edge,-59,0,-14,-12,1,10,-57,27)
+ poly(m.pale,-60,1,-16,-9,-33,0,-13,-3,-58,10)
+ poly(m.line,-33,-8,-41,-27,-20,-11,-14,2,-22,22,-37,29,-30,7)
+ poly(m.blue,-34,-18,-21,-9,-22,0,-26,17,-32,23,-28,0)
+ reefGem(-24,0,6,m.aqua)
+ if(!reduced)reefArc(3,1,33,m.aqua)
+ reefHand(2,1,1.98,m.aqua,1,open)
+ g.restore()
+}
+
 function drawLain(x,floor,s,t,act='run',age=1,air=false,mode=0,pose=null){
  const v=clamp((age-.04)/.26),pulse=1-smooth(v),running=act==='run'||pulse<.06
  const high=air?pulse:0,roll=act==='dodge'?pulse:0,leap=act==='jump'?pulse:0,ouch=act==='miss'?pulse:0
@@ -1597,7 +1963,7 @@ function monster(kind,x,y,s,t,hit=false){
  g.restore()
 }
 
-let campaign=true,cinema=false,trip=null
+let campaign=true,trip=null
 const switchTrip=$('#campaign')
 try{campaign=localStorage.getItem('npAdventure')!=='0'}catch{}
 function travelUI(){
@@ -1606,17 +1972,12 @@ function travelUI(){
  const a=selected(current)[+hard]
  const scale=chartScale(current)
  const ok=a.length>=6&&(a[a.length-1][0]-a[0][0])/scale>=8
- $('#cinema').disabled=!ok
  if(!ok&&campaign)switchTrip.textContent='此曲用经典谱'
 }
 switchTrip.onclick=()=>{
  campaign=!campaign
  try{localStorage.setItem('npAdventure',campaign?'1':'0')}catch{}
  showMode()
-}
-$('#cinema').onclick=()=>{
- if(state!=='menu'||!lib.hidden)return
- cinema=true;manualDual=false;begin()
 }
 function phaseOf(t){
  if(!trip)return 0
@@ -1779,6 +2140,7 @@ function comicField(t,cx,cy,level,shock,charging=0){
  }
 }
 function gauntletSwipe(x,y,d,k,reach,t,open=false){
+ if(activePilot.swipe)return activePilot.swipe(x,y,d,k,reach,t,open)
  place(x,y,k,d)
  g.rotate((reach-.4)*.38)
  const c=open?'#fff5c9':'#64ffe4'
@@ -1956,22 +2318,22 @@ function rescueShot(t){
  const scale=mobile?1.91:1.62,entry=ramp(a,1,2.35),squish=leapSquash(a)
  const hx=mix(-32,cx-18,entry),y=floor+5*squish
  const up=1-ramp(a,2.8,3.32),handY=-29-24*up
- const kittenX=hx+scale*14,kittenY=y+scale*(handY-7)
+ const reach=activePilot.reach||0,kittenX=hx+scale*(14+reach),kittenY=y+scale*(handY-7)
  if(entry>0){
   if(entry<.85)runner(hx,y,scale,t,'run')
   else{
-   runner(hx,y,scale,t,a>3.12?'win':'ready',1,false,1,{handX:19,handY,band:true,look:up,drop:0})
-   bone(hx-7,y-scale*28,hx+scale*6,y+handY*scale,6,dark)
-   bone(hx-7,y-scale*28,hx+scale*6,y+handY*scale,4,violet)
+   runner(hx,y,scale,t,a>3.12?'win':'ready',1,false,1,{handX:19+reach,handY,band:true,look:up,drop:0})
+   bone(hx-7,y-scale*28,hx+scale*(6+reach),y+handY*scale,6,dark)
+   bone(hx-7,y-scale*28,hx+scale*(6+reach),y+handY*scale,4,violet)
   }
  }
  if(a>.58){
   const free=ramp(a,.58,1.26)
-  const catX=fall>=1?kittenX:mix(W*.62,cx-18+scale*14,fall)+Math.sin(a*5)*(1-fall)*12
+  const catX=fall>=1?kittenX:mix(W*.62,cx-18+scale*(14+reach),fall)+Math.sin(a*5)*(1-fall)*12
   const catY=mix(cy-37-55*Math.sin(free*1.57),kittenY,fall)-Math.sin(fall*3.14)*35
   worriedCat(catX,catY,1.97,t,0,fall<.98,false,0)
   if(entry>=.85){
-   for(let d of [-1,1])glove(kittenX+d*scale*9,y+scale*(handY+1),scale*.69,mint,d)
+   for(let d of [-1,1])(activePilot.hand||glove)(kittenX+d*scale*9,y+scale*(handY+1),scale*.69,mint,d)
   }
  }
  if(a>2.8){
@@ -3234,7 +3596,7 @@ function chase(t){
  const nextAir=notes.find(n=>n.run&&n.lane===2&&!n.done&&!n.holding&&n.t>t&&n.t-t<.16)
  const windUp=nextAir?smooth(1-(nextAir.t-t)/.16)*.8:0
  const rise=Math.max(0,trackView.lift-(hero?.air?decay(age,.31)*(mobile?62:47):0),windUp*(1-(hero?.air?decay(age,.31):0))*(mobile?72:45))
- if(trackView.jet)engines(x-2,floor-rise-(hero?.air?decay(age,.31)*(mobile?65:48):0),t,trackView.jet)
+ if(trackView.jet)(activePilot.jet||engines)(x-2,floor-rise-(hero?.air?decay(age,.31)*(mobile?65:48):0),t,trackView.jet)
  if(walk==='run'&&trackView.lift>19)walk='jump'
  if(holds.some(n=>n&&n.run)){
   const where=holds[2]?pos(2):pos(0)
@@ -3313,7 +3675,7 @@ function storyFrame(t){
  if(t<trip.road)capture(t)
  else if(t<trip.rage)chase(t)
  else finale(t)
- if(!cinema&&t>=trip.curtain&&state==='play')dialog(true)
+ if(t>=trip.curtain&&state==='play')dialog(true)
 }
 
 function startRound(){
@@ -3373,19 +3735,19 @@ function judge(n,v,t){
 }
 function release(l){
  held.delete(l)
- if(state!=='play'||cinema||demo)return
+ if(state!=='play'||demo)return
  let n=holds[l]
  if(n&&!n.free){let t=ac.currentTime-start;judge(n,t<n.end-.105?2:n.grade,t)}
 }
 function press(n,t){
- if(!demo&&!cinema)errors.push(Math.round(1000*(t-n.t)))
+ if(!demo)errors.push(Math.round(1000*(t-n.t)))
  n.grade=Math.abs(n.t-t)<=.075?0:1
  n.great=n.run&&n.grade===1&&Math.abs(n.t-t)<=.115
  if(n.end>n.t){n.holding=true;holds[n.lane]=n;sparks(n.lane,t);playHit(n.lane,1)}
  else judge(n,n.grade,t)
 }
 function hit(l){
- if(state!=='play'||cinema||demo)return
+ if(state!=='play'||demo)return
  let t=ac.currentTime-start
  if(trip&&t>=trip.take){
   if(t>=trip.rage&&t<trip.finish){slap(t);return}
@@ -3408,10 +3770,10 @@ function updateNotes(t){
  for(let n of notes){
   if(n.t>t)break
   if(n.done)continue
-  if((demo||cinema)&&!n.holding)press(n,n.t)
+  if(demo&&!n.holding)press(n,n.t)
   if(n.holding){
    if(t>=n.end)judge(n,n.grade,n.end)
-   else if(!n.free&&!demo&&!cinema&&!held.has(n.lane)&&t>(n.resumeBy??-Infinity))judge(n,2,t)
+   else if(!n.free&&!demo&&!held.has(n.lane)&&t>(n.resumeBy??-Infinity))judge(n,2,t)
   }else if(!n.done&&t>n.t+.155)judge(n,2,t)
  }
 }
@@ -3428,7 +3790,7 @@ function pointerEnd(e){
  if(![...fingers.values()].includes(l))release(l)
 }
 function pointerStart(e,l){
- if(state!=='play'||cinema||demo||l<0||l>3)return
+ if(state!=='play'||demo||l<0||l>3)return
  e.preventDefault()
  try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
  fingers.set(e.pointerId,l)
@@ -3808,28 +4170,20 @@ if(!data){
   data=await ac.decodeAudioData(bytes)
   if(firstTrack)trainingAudio=data
   else track=data
- }catch(err){state='menu';fullscreenState();cinema=demo=manualDual=false;trip=null;go.textContent='点击重试';return}
+ }catch(err){state='menu';fullscreenState();demo=manualDual=false;trip=null;go.textContent='点击重试';return}
  finally{menu.inert=false;song.disabled=mode.disabled=false;dual.textContent='双手模式'}
  go.textContent='开始演奏'
 }
 beat=songGrid(audioSong)?.[0]||.48
 notes=mapForPlay()
 duration=demo?12:data.duration
-trip=!demo&&(campaign||cinema)?routeFor(notes,duration,data,current.story,beat,songGrid(current)?.[1]):null
-if(cinema&&!trip)cinema=false
-if(trip){
- if(cinema){
-  trip.trackStart=Math.max(0,trip.warn-1.95)
-  trip.showEnd=Math.min(trip.fight,trip.firstRun+3.3)
-  trip.playable=trip.playable.filter(n=>n.t>=trip.trackStart&&n.t<trip.showEnd)
- }
- notes=trip.playable
-}
+trip=!demo&&campaign?routeFor(notes,duration,data,current.story,beat,songGrid(current)?.[1]):null
+if(trip)notes=trip.playable
 source=ac.createBufferSource();source.buffer=data;source.connect(out)
-const audioStart=ac.currentTime+beat*4+Math.max(.38,beat+.08);start=audioStart+delay/1000-(trip?.trackStart||0);errors=[]
+const audioStart=ac.currentTime+beat*4+Math.max(.38,beat+.08);start=audioStart+delay/1000;errors=[]
 startRound()
 if(demo)source.start(audioStart,1.4,12)
-else source.start(audioStart,trip?.trackStart||0)
+else source.start(audioStart)
 countIn(audioStart);combo=max=score=0;counts=[0,0,0];feedback=null;fx=[];flash=[];state='play';menu.hidden=panel.hidden=true;pause.hidden=false;resize()}
 function key(){return scoreKey(current)}
 function best(){try{return +localStorage.getItem(key())||0}catch{return 0}}
@@ -3844,7 +4198,7 @@ function dialog(end){
 panel.classList.toggle('full',end&&counts[2]===0);state=end?'end':'paused';pause.hidden=true;panel.hidden=false;layoutControls()
 if(end){
  stopTrack();let old=out;setTimeout(()=>old.disconnect(),1200)
- if(!demo&&!cinema)try{localStorage.setItem(key(),Math.max(best(),score+(trip?.reward||0)))}catch{}
+ if(!demo)try{localStorage.setItem(key(),Math.max(best(),score+(trip?.reward||0)))}catch{}
 }else{pausedAt=ac.currentTime-start;ac.suspend()}
 let fc=counts[2]===0,rank=score>=950000?'S':score>=850000?'A':score>=700000?'B':'C'
 $('h1').textContent=end?(fc?'FULL COMBO!':'评级 '+rank):'暂停演奏'
@@ -3863,7 +4217,7 @@ if(!demo&&errors.length>=6){let e=median(errors);$('p').innerHTML+='<br>命中�
 resume.textContent=end?(demo?'重看演示':'再来一局'):'继续演奏'}
 pause.onclick=()=>dialog(false)
 resume.onclick=()=>{if(state==='end'){begin()}else{for(let n of holds)if(n)n.resumeBy=pausedAt+.32;ac.resume();state='play';panel.hidden=true;pause.hidden=false;resize()}}
-$('#again').onclick=()=>{stopTrack();out.disconnect();cinema=demo=manualDual=false;trip=null;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
+$('#again').onclick=()=>{stopTrack();out.disconnect();demo=manualDual=false;trip=null;state='menu';menu.hidden=false;panel.hidden=true;resize();showMode()}
 $('#go').onclick=()=>{manualDual=false;begin()}
 dual.onclick=()=>{if(state==='menu'&&lib.hidden){manualDual=true;begin()}}
 onkeydown=e=>{if(!tune.hidden){
@@ -3872,7 +4226,7 @@ onkeydown=e=>{if(!tune.hidden){
  return
 }
 if(!lib.hidden){if(e.key==='Escape')$('#close').click();return}
-if([dual,switchTrip,$('#cinema'),$('#watch'),cyclePilot].includes(e.target)&&state==='menu'&&e.code==='Space')return
+if([dual,switchTrip,$('#watch'),cyclePilot].includes(e.target)&&state==='menu'&&e.code==='Space')return
 if(e.target===expand&&e.code==="Space"&&!expand.hidden)return
 if(state==='menu'&&!busy&&library.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){pick(index+(e.key==="ArrowLeft"?-1:1));return}if(e.repeat||state==="loading")return;let l='dfjk'.indexOf(e.key.toLowerCase());if(l>=0)hit(l)
 if(e.code==='Space'||e.code==='Escape'){e.preventDefault();if(state==='play')dialog(false);else if(state==='paused'||state==='end')resume.click();else if(e.code==='Space')begin()}}
@@ -3903,10 +4257,6 @@ if(state==='play'){
 }
 let playing=state==='play'
 shakeFrame(t)
-if(playing&&cinema&&trip&&t>=trip.showEnd){
- $('#again').click()
- requestAnimationFrame(draw);return
-}
 if(playing&&trip&&t>=trip.take){
  storyFrame(t)
  requestAnimationFrame(draw);return
@@ -4019,7 +4369,6 @@ if(phaseOf(t)===1){
   else pop(text,W/2,22,14,gold)
  }
 }
-if(cinema&&trip&&t<trip.trackStart)pop(Math.max(1,Math.min(4,Math.ceil((trip.trackStart-t)/beat))),W/2,(top+y)/2,30,white)
 else if(t<0)pop(Math.max(1,Math.min(4,Math.ceil((phase-t)/beat))),W/2,mobile?(top+y)/2:H*.43,30,white)
 if(!trip&&t>=duration+Math.max(0,-delay/1000)&&notes.every(n=>n.done))dialog(true)
 }
