@@ -1506,23 +1506,37 @@ const tide={
   [[0,0,845,439],[882,0,892,439],[0,440,845,447],[850,445,924,442]]
  ]
 }
-function prepareTide(signal,onProgress){
+function prepareTide(signal){
+ if(tide.ready)return Promise.resolve(true)
  if(tide.loading)return tide.loading
- let done=0
- const batch=Promise.all(tide.sources.map(async url=>{
-  const image=new Image()
-  const path=await artURL(url,signal)
-  image.src=path
-  try{await image.decode()}finally{if(path.startsWith('blob:'))URL.revokeObjectURL(path)}
-  if(signal?.aborted)throw Error('cancelled')
-  onProgress?.(++done)
+ const ctrl=new AbortController(),loaded=[0,0,0]
+ const total=lamiaPacks.reduce((sum,p)=>sum+p.size,0)
+ tide.percent=0
+ const batch=Promise.all(tide.sources.map(async (url,i)=>{
+  const progress=fraction=>{
+   if(ctrl.signal.aborted)return
+   loaded[i]=lamiaPacks[i].size*Math.min(1,fraction)
+   const percent=Math.min(99,Math.floor(100*loaded.reduce((a,b)=>a+b,0)/total))
+   if(percent>tide.percent){tide.percent=percent;displayArt()}
+  }
+  const image=await loadSheet(url,i,ctrl.signal,x=>progress(Math.min(.99,x)))
+  progress(1)
   return image
  })).then(images=>{
-  if(signal?.aborted)return false
-  tide.images=images;tide.rig=rigSwimmer(images);tide.stills=rigStory(images[0]);tide.ready=true;return true
- }).catch(()=>{if(tide.loading===batch)tide.loading=null;return false})
+  if(ctrl.signal.aborted)return false
+  tide.images=images;tide.rig=rigSwimmer(images);tide.stills=rigStory(images[0]);tide.ready=true
+  return true
+ }).catch(()=>{ctrl.abort();return false}).finally(()=>{
+  signal?.removeEventListener('abort',cancel)
+  if(tide.loading===batch)tide.loading=null
+ })
+ function cancel(){
+  ctrl.abort()
+  if(tide.loading===batch)tide.loading=null
+ }
  tide.loading=batch
- signal?.addEventListener('abort',()=>{if(!tide.ready&&tide.loading===batch)tide.loading=null},{once:true})
+ if(signal?.aborted)cancel()
+ else signal?.addEventListener('abort',cancel,{once:true})
  return batch
 }
 function seaKnight(){return activePilot.id==='lamia'&&tide.ready}
@@ -2100,6 +2114,7 @@ function selectPilot(pilot){
 cyclePilot.onclick=()=>{
  if(state!=='menu'||busy||!lib.hidden||!tune.hidden)return
  selectPilot(pilotRoster[(pilotRoster.indexOf(activePilot)+1)%pilotRoster.length])
+ planArt()
  try{localStorage.setItem('npPilot',activePilot.id)}catch{}
 }
 try{activePilot=pilotRoster.find(p=>p.id===localStorage.getItem('npPilot'))||activePilot}catch{}
@@ -2629,6 +2644,7 @@ function travelUI(){
 }
 switchTrip.onclick=()=>{
  campaign=!campaign
+ planArt()
  try{localStorage.setItem('npAdventure',campaign?'1':'0')}catch{}
  showMode()
 }
@@ -4917,35 +4933,98 @@ async function localAsset(path,body){
   if(hit)return await hit.arrayBuffer()
  }catch{} // Private mode and full storage must not block playback.
 }
-async function artURL(url,signal){
- if(embeddedAudio||!url.startsWith('./')||!window.isSecureContext)return url
- const key=url+'?asset=396737a'
- let bytes=await localAsset(key)
- if(!bytes){
-  const ctrl=new AbortController()
-  const cancel=()=>ctrl.abort()
-  if(signal?.aborted)throw Error('cancelled')
-  signal?.addEventListener('abort',cancel,{once:true})
-  let timer
-  const watch=()=>{clearTimeout(timer);timer=setTimeout(cancel,20000)}
-  try{
-   watch()
-   const response=await fetch(url,{signal:ctrl.signal})
-   if(!response.ok)throw Error('art')
-   if(response.body?.getReader){
-    const reader=response.body.getReader(),blocks=[]
-    while(true){
-     const {value,done}=await reader.read()
-     if(done)break
-     blocks.push(value);watch()
-    }
-    bytes=await new Blob(blocks).arrayBuffer()
-   }else bytes=await response.arrayBuffer()
-   await localAsset(key,bytes)
-  }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
+// The original PNGs remain valid for offline builds and existing browser caches.
+// The swimmer only uses the top-left pose. Its texture coordinates are unchanged.
+const lamiaPacks=[
+ {url:'./lamia-story-v1.webp',size:703894},
+ {url:'./lamia-swim-v1.webp',size:205860},
+ {url:'./lamia-fight-v1.webp',size:722258}
+]
+async function decodeSheet(src){
+ const image=new Image()
+ image.src=src
+ try{await image.decode();return image}
+ finally{if(src.startsWith('blob:'))URL.revokeObjectURL(src)}
+}
+async function fetchSheet(url,signal,onBytes){
+ const ctrl=new AbortController()
+ const cancel=()=>ctrl.abort()
+ if(signal.aborted)throw Error('cancelled')
+ signal.addEventListener('abort',cancel,{once:true})
+ let timer
+ const watch=()=>{clearTimeout(timer);timer=setTimeout(cancel,16000)}
+ try{
+  watch()
+  const response=await fetch(url,{signal:ctrl.signal})
+  if(response.status===404&&url.endsWith('.webp'))return null
+  if(!response.ok)throw Error('HTTP '+response.status)
+  const length=Number(response.headers.get('Content-Length'))
+  if(!response.body?.getReader)return response.blob()
+  const reader=response.body.getReader(),blocks=[]
+  let count=0
+  while(true){
+   const {value,done}=await reader.read()
+   if(done)break
+   blocks.push(value);count+=value.byteLength;watch()
+   onBytes(count,length)
+  }
+  return new Blob(blocks,{type:url.endsWith('.webp')?'image/webp':'image/png'})
+ }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
+}
+async function loadSheet(original,i,signal,progress){
+ if(embeddedAudio||location.protocol==='file:')return decodeSheet(original)
+ const pack=lamiaPacks[i],oldKey=original+'?asset=396737a'
+ for(const key of [pack.url,oldKey]){
+  const bytes=await localAsset(key)
+  if(signal.aborted)throw Error('cancelled')
+  if(!bytes)continue
+  const blob=new Blob([bytes],{type:key===oldKey?'image/png':'image/webp'})
+  try{return await decodeSheet(URL.createObjectURL(blob))}catch{}
  }
- if(signal?.aborted)throw Error('cancelled')
- return URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
+ for(const url of [pack.url,original]){
+  const compact=url===pack.url
+  const blob=await fetchSheet(url,signal,(n,total)=>progress(n/(total||pack.size)))
+  if(signal.aborted)throw Error('cancelled')
+  if(!blob)continue
+  let image
+  try{image=await decodeSheet(URL.createObjectURL(blob))}
+  catch(err){if(compact)continue;throw err}
+  if(signal.aborted)throw Error('cancelled')
+  await localAsset(compact?pack.url:oldKey,blob)
+  return image
+ }
+ throw Error('missing sheet')
+}
+let artTimer,waitingForArt=false
+function displayArt(){
+ const pct=tide.percent||0
+ if(activePilot.id==='lamia'){
+  cyclePilot.textContent=tide.loading&&!tide.ready?'拉弥亚 '+pct+'%':'主角　拉弥亚'
+ }
+ if(waitingForArt&&state==='loading'){
+  setLoad(pct>=99?'整理拉弥亚动作…':'准备拉弥亚 · '+pct+'%',pct)
+ }
+}
+function startArt(){
+ if(tide.ready)return Promise.resolve(true)
+ if(tide.loading)return tide.loading
+ const ctrl=loadingArt=new AbortController()
+ const task=prepareTide(ctrl.signal)
+ displayArt()
+ task.then(()=>{
+  if(loadingArt!==ctrl)return
+  loadingArt=null
+  displayArt()
+ })
+ return task
+}
+function planArt(){
+ clearTimeout(artTimer)
+ if(!campaign||activePilot.id!=='lamia'){stopArt();return}
+ if(tide.ready||tide.loading||navigator.connection?.saveData||embeddedAudio)return
+ artTimer=setTimeout(()=>{
+  if(state==='menu'&&loader.hidden&&campaign&&activePilot.id==='lamia')startArt()
+ },450)
 }
 function setLoad(text,percent=0){
  loadTip.textContent=text
@@ -4966,6 +5045,7 @@ function showSongInfo(){
  $('#info').textContent=artist+(status||songNo)+' · '+clock(current.duration)
 }
 function planWarmup(){
+ planArt()
  clearTimeout(preloadTimer)
  if(download&&download.song!==current){download.abort();download=null}
  if(!onlineSong(current)||navigator.connection?.saveData||(index===0?trainingAudio:track))return
@@ -5111,8 +5191,11 @@ function chooseAudio(s){
 // Prepare the whole track and the chosen pilot before scheduling the count-in.
 let loadingArt=null
 function stopArt(){
+ clearTimeout(artTimer)
+ waitingForArt=false
  loadingArt?.abort()
  loadingArt=null
+ displayArt()
 }
 function stopTrack(){if(source){source.stop();source.disconnect();source=null}}
 async function getSong(s=library[0]){
@@ -5134,11 +5217,14 @@ const id=++attempt
 let data=firstTrack?trainingAudio:track
 const replayDemo=demo,replayDual=manualDual
 const needArt=!demo&&campaign&&activePilot.id==='lamia'&&!tide.ready
+clearTimeout(artTimer)
+if(!needArt)stopArt()
 clearTimeout(preloadTimer)
 if(download&&download.song!==audioSong){download.abort();download=null}
 if(!data||needArt){
  state='loading';fullscreenState();menu.inert=true;song.disabled=mode.disabled=true
  showLoad('正在读取歌曲…')
+ const artTask=needArt?startArt():null
  let step='音乐载入中断'
  try{
   if(!data){
@@ -5164,12 +5250,12 @@ if(!data||needArt){
   }
   if(needArt){
    step='角色加载失败'
-   const ctrl=loadingArt=new AbortController()
-   const progress=n=>{if(id===attempt)setLoad('准备拉弥亚 · '+n+' / 3',100*n/3)}
-   progress(0)
-   if(!await prepareTide(ctrl.signal,progress))throw Error('art')
+   waitingForArt=true
+   displayArt()
+   const ready=await artTask
    if(id!==attempt)return
-   loadingArt=null
+   waitingForArt=false
+   if(!ready)throw Error('art')
   }
  }catch(err){
   if(id!==attempt)return
